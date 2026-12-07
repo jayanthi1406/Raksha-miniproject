@@ -53,6 +53,7 @@ test('database migrations initialize idempotently and persist data after reopen'
   const persistentPath = path.join(tempDirectory, 'persistent.sqlite');
   let persistentDb = openDatabase(persistentPath);
   assert.equal(persistentDb.pragma('foreign_keys', { simple: true }), 1);
+  assert.equal(persistentDb.pragma('journal_mode', { simple: true }), 'wal');
   for (const table of ['users', 'emergency_contacts', 'alert_history', 'fraud_scan_history']) {
     const found = persistentDb.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
     assert.ok(found, `${table} table exists`);
@@ -70,6 +71,36 @@ test('health endpoint reports the API and SQLite database as ready', async () =>
   assert.equal(health.status, 200);
   assert.equal(health.data.status, 'ok');
   assert.equal(health.data.database, 'ok');
+});
+
+test('health endpoint returns 503 when SQLite cannot be queried', async () => {
+  const unavailableDb = openDatabase(':memory:');
+  const { app } = createApp({ db: unavailableDb, jwtSecret: 'health-check-test-secret-at-least-32-chars', geminiApiKey: '' });
+  unavailableDb.close();
+  const healthServer = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => healthServer.once('listening', resolve));
+  try {
+    const address = healthServer.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/health`);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).database, 'error');
+  } finally {
+    await new Promise<void>((resolve, reject) => healthServer.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test('API CORS allows Capacitor HTTPS origin and rejects an unknown origin', async () => {
+  const sameOrigin = await fetch(`${baseUrl}/api/health`, { headers: { Origin: baseUrl } });
+  assert.equal(sameOrigin.status, 200);
+  assert.equal(sameOrigin.headers.get('access-control-allow-origin'), baseUrl);
+
+  const allowed = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://localhost' } });
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://localhost');
+
+  const denied = await fetch(`${baseUrl}/api/health`, { headers: { Origin: 'https://untrusted.example' } });
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).error.code, 'ORIGIN_NOT_ALLOWED');
 });
 
 test('registration validates input, normalizes email, hashes password, and rejects duplicates', async () => {

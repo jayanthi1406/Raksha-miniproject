@@ -2,6 +2,9 @@
   "name": "react-example",
   "private": true,
   "version": "0.0.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -11,14 +14,18 @@
     "lint": "tsc --noEmit",
     "start": "tsx server.ts",
     "test": "node --import tsx --test server/tests/api.test.ts",
-    "db:backup": "tsx server/database/backup.ts"
+    "db:backup": "tsx server/database/backup.ts",
+    "android:sync": "vite build --mode android && cap sync android",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.2.0",
+    "better-sqlite3": "^12.11.1",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
@@ -33,6 +40,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.21",
@@ -47,6 +55,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "ws": "^8.23.0"
+    "ws": "^8.23.0",
+    "tar": "^8.1.4"
   }
 }

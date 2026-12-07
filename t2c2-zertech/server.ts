@@ -19,7 +19,7 @@ async function startServer() {
   function shutdown(signal: string) {
     console.log(`Received ${signal}; closing server.`);
     server.close(() => {
-      void vite?.close().finally(() => {
+      void (vite ? vite.close() : Promise.resolve()).finally(() => {
         db.close();
         process.exit(0);
       });

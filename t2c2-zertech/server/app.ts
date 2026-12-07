@@ -75,6 +75,8 @@ function safeUser(user: { id: string; name: string; email: string; created_at: s
 
 export function createApp(options: CreateAppOptions = {}) {
   const app = express();
+  // Render terminates TLS and forwards requests through one trusted proxy hop.
+  app.set('trust proxy', 1);
   const configuredSecret = options.jwtSecret ?? process.env.JWT_SECRET;
   if (!configuredSecret && process.env.NODE_ENV === 'production') {
     throw new Error('JWT_SECRET must be configured in production.');
@@ -100,19 +102,32 @@ export function createApp(options: CreateAppOptions = {}) {
 
   // Inline scripts and CDN assets are part of the existing site, so CSP is deferred until those assets are self-hosted.
   app.use(helmet({ contentSecurityPolicy: false }));
-  app.use(cors({
-    origin(origin, callback) {
-      if (!origin || origins.includes(origin)) return callback(null, true);
-      return callback(new HttpError(403, 'ORIGIN_NOT_ALLOWED', 'This origin is not allowed.'));
-    },
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    maxAge: 600,
-  }));
+  app.use((req, res, next) => {
+    const requestHost = req.get('host')?.toLowerCase();
+    cors({
+      origin(origin, callback) {
+        if (!origin || origins.includes(origin)) return callback(null, true);
+        try {
+          if (requestHost && new URL(origin).host.toLowerCase() === requestHost) return callback(null, true);
+        } catch {
+          // Invalid origins are rejected below.
+        }
+        return callback(new HttpError(403, 'ORIGIN_NOT_ALLOWED', 'This origin is not allowed.'));
+      },
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      maxAge: 600,
+    })(req, res, next);
+  });
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', database: 'ok', time: new Date().toISOString() });
+    try {
+      database.prepare('SELECT 1').get();
+      res.json({ status: 'ok', database: 'ok', time: new Date().toISOString() });
+    } catch {
+      res.status(503).json({ status: 'error', database: 'error', time: new Date().toISOString() });
+    }
   });
 
   const authLimiter = rateLimit({
