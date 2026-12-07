@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+# SQLite databases, journal sidecars, and local backups
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+backups/

@@ -110,7 +110,7 @@
           <div class="flex items-center space-x-2">
             <span class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">RAKSHA</span>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live Protected
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Account protected
             </span>
           </div>
           
@@ -153,12 +153,37 @@
         </button>
       </nav>
 
+      <button id="account-button" onclick="signOut()" class="text-[10px] md:text-xs text-slate-300 hover:text-white px-2 md:px-3 py-2 rounded-lg border border-slate-700">Sign in</button>
+
       <!-- QUICK SOS TOP BUTTON -->
       <button onclick="triggerSosCountdown()" class="pulse-emergency bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-rose-900/40 transition active:scale-95">
         <i data-lucide="bell-ring" class="w-4 h-4"></i>
         <span>SOS 112</span>
       </button>
     </header>
+
+    <div id="auth-overlay" class="fixed inset-0 z-[60] bg-[#070c17]/95 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-[#0f172a] border border-slate-700 rounded-2xl p-6 shadow-2xl">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 flex items-center justify-center"><i data-lucide="shield-alert" class="w-5 h-5 text-white"></i></div>
+          <div><h2 class="text-xl font-extrabold">RAKSHA account</h2><p class="text-xs text-slate-400">Sign in to access your saved contacts and history.</p></div>
+        </div>
+        <form id="login-form" onsubmit="submitLogin(event)" class="space-y-3">
+          <label class="block text-xs text-slate-300">Email<input id="login-email" type="email" required autocomplete="email" maxlength="254" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <label class="block text-xs text-slate-300">Password<input id="login-password" type="password" required autocomplete="current-password" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <button class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl py-3 text-sm">Sign in</button>
+          <button type="button" onclick="showRegisterForm()" class="w-full text-xs text-cyan-300 hover:text-cyan-200">Create an account</button>
+        </form>
+        <form id="register-form" onsubmit="submitRegistration(event)" class="hidden space-y-3">
+          <label class="block text-xs text-slate-300">Name<input id="register-name" type="text" required minlength="2" maxlength="100" autocomplete="name" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <label class="block text-xs text-slate-300">Email<input id="register-email" type="email" required maxlength="254" autocomplete="email" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <label class="block text-xs text-slate-300">Password (at least 8 characters)<input id="register-password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <button class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl py-3 text-sm">Create account</button>
+          <button type="button" onclick="showLoginForm()" class="w-full text-xs text-cyan-300 hover:text-cyan-200">Back to sign in</button>
+        </form>
+        <p id="auth-status" role="status" class="mt-3 min-h-5 text-xs text-amber-300"></p>
+      </div>
+    </div>
 
     <!-- MAIN VIEW CONTAINER -->
     <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 pb-24 md:pb-8">
@@ -241,7 +266,7 @@
             <div>
               <h3 class="text-xl font-bold text-white">Emergency Panic Dispatch</h3>
               <p class="text-sm text-slate-300 max-w-lg mt-0.5">
-                Pressing SOS initiates a 5-second countdown, emits an alert siren, notifies your emergency contacts via SMS, and connects to Karnataka Police 112.
+                The SOS countdown records an alert event and can open your phone dialer. This website does not send SMS or notify emergency services.
               </p>
             </div>
           </div>
@@ -530,12 +555,13 @@
 
             <div class="flex items-center justify-between pt-2">
               <span class="text-[11px] text-slate-400 flex items-center gap-1">
-                <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-400"></i> Client-side private analysis
+                <i data-lucide="lock" class="w-3.5 h-3.5 text-emerald-400"></i> Rule-based scan; submitted text is not retained
               </span>
               <button onclick="analyzeFraudInput()" class="bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-lg shadow-cyan-950/40 transition active:scale-95">
                 <i data-lucide="search" class="w-4 h-4"></i> Scan For Threat Signals
               </button>
             </div>
+            <p id="fraud-status" role="status" class="text-xs text-amber-300"></p>
           </div>
 
           <!-- VERDICT / RESULTS CARD -->
@@ -606,7 +632,7 @@
             <div class="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
                 <h3 class="text-lg font-bold text-white">Designated Emergency Contacts</h3>
-                <span class="text-xs text-slate-400">Stored safely in your device local storage</span>
+                <span class="text-xs text-slate-400">Synced to your private account</span>
               </div>
               <button onclick="showAddContactModal()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition">
                 <i data-lucide="user-plus" class="w-4 h-4"></i> Add Contact
@@ -614,15 +640,16 @@
             </div>
 
             <!-- CONTACT CARDS -->
+            <p id="contacts-status" role="status" class="text-xs text-amber-300"></p>
             <div id="contacts-list" class="space-y-3">
               <!-- Dynamically populated via JS -->
             </div>
 
             <!-- PRE-FORMATTED SOS MESSAGE PREVIEW -->
             <div class="mt-6 pt-4 border-t border-slate-800">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">Automated SOS Dispatch Payload Preview</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">SOS Action Status</span>
               <div id="sos-payload-preview" class="bg-[#080d1a] border border-slate-700/60 rounded-xl p-3.5 text-xs font-mono text-rose-200">
-                🚨 EMERGENCY ALERT: I require immediate assistance. My current approximate GPS location is: Near K.R. Circle / Mysuru Palace (12.3052° N, 76.6552° E). View live map: https://maps.google.com/?q=12.3052,76.6552
+                RAKSHA records the countdown and can open your phone dialer. This website does not send SMS or attach live GPS coordinates.
               </div>
             </div>
           </div>
@@ -676,6 +703,11 @@
             </div>
           </div>
 
+        </div>
+        <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <h3 class="text-lg font-bold text-white mb-2">Alert History</h3>
+          <p id="alerts-status" role="status" class="text-xs text-amber-300 mb-2"></p>
+          <div id="alert-history-list" class="space-y-2 text-xs text-slate-300">Sign in to view alert activity.</div>
         </div>
       </section>
 
@@ -768,13 +800,13 @@
         </div>
         <h3 class="text-2xl font-black text-white mb-1">EMERGENCY SOS TRIGGERED</h3>
         <p id="sos-modal-desc" class="text-xs text-rose-200/80 mb-6">
-          Broadcasting distress SMS with live GPS location & connecting to Karnataka Police 112 in 5 seconds.
+          The countdown records an alert event. It does not send SMS or contact emergency services. You can cancel or open the phone dialer.
         </p>
         <div class="flex gap-3">
           <button onclick="cancelSosCountdown()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-xs border border-slate-700 transition">
             CANCEL SOS
           </button>
-          <a href="tel:112" onclick="executeSosImmediate()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-xl text-xs shadow-lg shadow-rose-900/60 transition">
+          <a href="tel:112" onclick="executeSosImmediate(event)" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-xl text-xs shadow-lg shadow-rose-900/60 transition">
             CALL 112 NOW
           </a>
         </div>
@@ -805,11 +837,125 @@
           <button onclick="closeAddContactModal()" class="flex-1 bg-slate-800 text-slate-300 font-semibold py-2 rounded-xl text-xs border border-slate-700">Cancel</button>
           <button onclick="saveNewContact()" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold py-2 rounded-xl text-xs">Save Contact</button>
         </div>
+        <p id="contact-form-status" role="status" class="text-xs text-amber-300"></p>
       </div>
     </div>
 
     <!-- APPLICATION LOGIC & JAVASCRIPT -->
     <script>
+      const API_BASE_URL = (window.RAKSHA_API_BASE_URL || '').replace(/\/$/, '');
+      let authToken = sessionStorage.getItem('raksha_token') || '';
+
+      async function apiRequest(path, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (options.body) headers['Content-Type'] = 'application/json';
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
+        const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+        const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = new Error(data.error?.message || `Request failed (${response.status}).`);
+          error.status = response.status;
+          if (response.status === 401 && authToken && !path.startsWith('/api/auth/')) handleAuthExpired();
+          throw error;
+        }
+        return data;
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+      }
+
+      function setAuthStatus(message, isError = true) {
+        const status = document.getElementById('auth-status');
+        status.textContent = message;
+        status.className = `mt-3 min-h-5 text-xs ${isError ? 'text-amber-300' : 'text-emerald-300'}`;
+      }
+
+      function showRegisterForm() {
+        document.getElementById('login-form').classList.add('hidden');
+        document.getElementById('register-form').classList.remove('hidden');
+        setAuthStatus('');
+      }
+
+      function showLoginForm() {
+        document.getElementById('register-form').classList.add('hidden');
+        document.getElementById('login-form').classList.remove('hidden');
+        setAuthStatus('');
+      }
+
+      function acceptSession(session) {
+        authToken = session.token;
+        sessionStorage.setItem('raksha_token', authToken);
+        document.getElementById('auth-overlay').classList.add('hidden');
+        const accountButton = document.getElementById('account-button');
+        accountButton.textContent = `${session.user.name} · Sign out`;
+        accountButton.classList.remove('hidden');
+        loadContacts();
+        loadAlertHistory();
+      }
+
+      async function submitLogin(event) {
+        event.preventDefault();
+        const button = event.currentTarget.querySelector('button[type="submit"], button:not([type])');
+        button.disabled = true;
+        setAuthStatus('Signing in…', false);
+        try {
+          const session = await apiRequest('/api/auth/login', { method: 'POST', body: JSON.stringify({
+            email: document.getElementById('login-email').value,
+            password: document.getElementById('login-password').value,
+          }) });
+          acceptSession(session);
+          setAuthStatus('');
+        } catch (error) { setAuthStatus(error.message); }
+        finally { button.disabled = false; }
+      }
+
+      async function submitRegistration(event) {
+        event.preventDefault();
+        const button = event.currentTarget.querySelector('button[type="submit"], button:not([type])');
+        button.disabled = true;
+        setAuthStatus('Creating account…', false);
+        try {
+          const session = await apiRequest('/api/auth/register', { method: 'POST', body: JSON.stringify({
+            name: document.getElementById('register-name').value,
+            email: document.getElementById('register-email').value,
+            password: document.getElementById('register-password').value,
+          }) });
+          acceptSession(session);
+          setAuthStatus('');
+        } catch (error) { setAuthStatus(error.message); }
+        finally { button.disabled = false; }
+      }
+
+      function handleAuthExpired() {
+        authToken = '';
+        sessionStorage.removeItem('raksha_token');
+        document.getElementById('auth-overlay').classList.remove('hidden');
+        document.getElementById('account-button').classList.add('hidden');
+        setAuthStatus('Your session expired. Please sign in again.');
+      }
+
+      function signOut() {
+        if (!authToken) return;
+        authToken = '';
+        sessionStorage.removeItem('raksha_token');
+        document.getElementById('account-button').classList.add('hidden');
+        document.getElementById('auth-overlay').classList.remove('hidden');
+        showLoginForm();
+        setAuthStatus('You have signed out.', false);
+      }
+
+      async function restoreSession() {
+        if (!authToken) return;
+        try {
+          const result = await apiRequest('/api/auth/me');
+          acceptSession({ token: authToken, user: result.user });
+        } catch (error) {
+          if (error.status === 401) handleAuthExpired();
+          else setAuthStatus(error.message);
+        }
+      }
+
       // ================= CITIES DATA (MYSURU & BENGALURU) =================
       let currentCity = 'mysuru';
 
@@ -2923,7 +3069,7 @@
         populateRouteSelectors();
 
         // 6. Update SOS payload preview
-        document.getElementById('sos-payload-preview').innerText = `🚨 EMERGENCY ALERT: I require immediate assistance. My current approximate GPS location is: ${config.sosGps}. View live map: ${config.sosLink}`;
+        document.getElementById('sos-payload-preview').innerText = 'RAKSHA records the countdown and can open your phone dialer. This website does not send SMS or attach live GPS coordinates.';
 
         // 7. Re-render Leaflet Map if initialized
         if (map) {
@@ -3776,11 +3922,23 @@
         }
       }
 
-      function analyzeFraudInput() {
+      async function analyzeFraudInput() {
         const text = document.getElementById('fraud-input').value.trim();
         if (!text) {
           alert("Please enter or paste message text, link, or phone report to analyze.");
           return;
+        }
+
+        const scanStatus = document.getElementById('fraud-status');
+        scanStatus.textContent = 'Scanning and saving a summary…';
+        try {
+          const result = await apiRequest('/api/fraud/scans', { method: 'POST', body: JSON.stringify({ input_type: currentScanMode, input: text }) });
+          const scan = result.scan;
+          applyVerdict(scan.title, scan.severity, scan.risk_score, scan.triggers, scan.explanation, scan.recommendation);
+          scanStatus.textContent = 'Scan summary saved. The complete message or URL was not stored.';
+          return;
+        } catch (error) {
+          scanStatus.textContent = `Server scan unavailable; showing the local rule-based result. This scan was not saved. ${error.message}`;
         }
 
         const lower = text.toLowerCase();
@@ -4124,7 +4282,7 @@
         }
 
         if (triggers && triggers.length > 0) {
-          triggersContainer.innerHTML = triggers.map(t => `<span class="bg-slate-800 text-rose-300 px-2 py-0.5 rounded-md border border-rose-500/20">${t}</span>`).join('');
+          triggersContainer.innerHTML = triggers.map(t => `<span class="bg-slate-800 text-rose-300 px-2 py-0.5 rounded-md border border-rose-500/20">${escapeHtml(t)}</span>`).join('');
         } else {
           triggersContainer.innerHTML = `<span class="bg-slate-800 text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-500/20">No malicious indicators detected</span>`;
         }
@@ -4134,57 +4292,42 @@
       }
 
       // ================= EMERGENCY CONTACTS (LOCAL STORAGE) =================
-      const DEFAULT_CONTACTS = [
-        { id: '1', name: 'Dr. Anita Gowda', phone: '+91 94481 23456', rel: 'Family Physician' },
-        { id: '2', name: 'Ramesh Mysore', phone: '+91 98450 78901', rel: 'Primary Guardian' }
-      ];
-
-      function loadContacts() {
-        const raw = localStorage.getItem('raksha_contacts');
-        let contacts = DEFAULT_CONTACTS;
-        if (raw) {
-          try { contacts = JSON.parse(raw); } catch (e) { contacts = DEFAULT_CONTACTS; }
+      async function loadContacts() {
+        const status = document.getElementById('contacts-status');
+        status.textContent = 'Loading contacts…';
+        try {
+          const result = await apiRequest('/api/contacts');
+          renderContacts(result.contacts);
+          status.textContent = '';
+        } catch (error) {
+          status.textContent = error.message;
+          renderContacts([]);
         }
-        renderContacts(contacts);
       }
 
       function renderContacts(contacts) {
         const list = document.getElementById('contacts-list');
         if (!contacts.length) {
-          list.innerHTML = `<div class="p-6 text-center text-slate-400 text-xs">No emergency contacts saved yet. Add your trusted guardians.</div>`;
+          list.textContent = '';
+          const empty = document.createElement('div');
+          empty.className = 'p-6 text-center text-slate-400 text-xs';
+          empty.textContent = 'No emergency contacts saved yet. Add your trusted guardians.';
+          list.appendChild(empty);
           return;
         }
-
-        list.innerHTML = contacts.map(c => `
-          <div class="bg-[#131e36] p-4 rounded-xl border border-slate-700/60 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-rose-400 font-bold">
-                ${c.name.charAt(0)}
-              </div>
-              <div>
-                <h4 class="font-bold text-white text-sm">${c.name}</h4>
-                <div class="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
-                  <span class="text-rose-400 font-medium">${c.phone}</span>
-                  <span>•</span>
-                  <span>${c.rel}</span>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <a href="tel:${c.phone}" class="p-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40">
-                <i data-lucide="phone" class="w-4 h-4"></i>
-              </a>
-              <button onclick="deleteContact('${c.id}')" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-        `).join('');
-
+        list.innerHTML = contacts.map(c => {
+          const id = Number(c.id);
+          return '<div class="bg-[#131e36] p-4 rounded-xl border border-slate-700/60 flex items-center justify-between">' +
+            '<div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-rose-400 font-bold">' + escapeHtml(String(c.name).slice(0, 1)) + '</div>' +
+            '<div><h4 class="font-bold text-white text-sm">' + escapeHtml(c.name) + '</h4><div class="flex items-center gap-2 text-xs text-slate-400 mt-0.5"><span class="text-rose-400 font-medium">' + escapeHtml(c.phone) + '</span><span>•</span><span>' + escapeHtml(c.relationship) + '</span></div></div></div>' +
+            '<div class="flex items-center gap-2"><a href="tel:' + encodeURIComponent(c.phone) + '" aria-label="Call contact" class="p-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"><i data-lucide="phone" class="w-4 h-4"></i></a>' +
+            '<button onclick="deleteContact(' + id + ')" class="p-2 rounded-lg bg-slate-800 text-slate-400 border border-slate-700" aria-label="Delete contact"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>';
+        }).join('');
         if (window.lucide) lucide.createIcons();
       }
 
       function showAddContactModal() {
+        document.getElementById('contact-form-status').textContent = '';
         document.getElementById('contact-modal').classList.remove('hidden');
       }
 
@@ -4192,41 +4335,45 @@
         document.getElementById('contact-modal').classList.add('hidden');
       }
 
-      function saveNewContact() {
+      async function saveNewContact() {
         const name = document.getElementById('input-contact-name').value.trim();
         const phone = document.getElementById('input-contact-phone').value.trim();
-        const rel = document.getElementById('input-contact-rel').value.trim() || 'Guardian';
-
-        if (!name || !phone) {
-          alert('Please enter both name and phone number.');
-          return;
-        }
-
-        const raw = localStorage.getItem('raksha_contacts');
-        let contacts = DEFAULT_CONTACTS;
-        if (raw) {
-          try { contacts = JSON.parse(raw); } catch (e) { contacts = DEFAULT_CONTACTS; }
-        }
-
-        contacts.push({ id: Date.now().toString(), name, phone, rel });
-        localStorage.setItem('raksha_contacts', JSON.stringify(contacts));
-
-        document.getElementById('input-contact-name').value = '';
-        document.getElementById('input-contact-phone').value = '';
-        document.getElementById('input-contact-rel').value = '';
-        closeAddContactModal();
-        renderContacts(contacts);
+        const relationship = document.getElementById('input-contact-rel').value.trim() || 'Guardian';
+        const status = document.getElementById('contact-form-status');
+        if (!name || !phone) { status.textContent = 'Please enter both name and phone number.'; return; }
+        status.textContent = 'Saving contact…';
+        try {
+          await apiRequest('/api/contacts', { method: 'POST', body: JSON.stringify({ name, phone, relationship }) });
+          document.getElementById('input-contact-name').value = '';
+          document.getElementById('input-contact-phone').value = '';
+          document.getElementById('input-contact-rel').value = '';
+          closeAddContactModal();
+          await loadContacts();
+        } catch (error) { status.textContent = error.message; }
       }
 
-      function deleteContact(id) {
-        const raw = localStorage.getItem('raksha_contacts');
-        let contacts = DEFAULT_CONTACTS;
-        if (raw) {
-          try { contacts = JSON.parse(raw); } catch (e) { contacts = DEFAULT_CONTACTS; }
-        }
-        contacts = contacts.filter(c => c.id !== id);
-        localStorage.setItem('raksha_contacts', JSON.stringify(contacts));
-        renderContacts(contacts);
+      async function deleteContact(id) {
+        const status = document.getElementById('contacts-status');
+        status.textContent = 'Deleting contact…';
+        try {
+          await apiRequest('/api/contacts/' + encodeURIComponent(id), { method: 'DELETE' });
+          await loadContacts();
+        } catch (error) { status.textContent = error.message; }
+      }
+
+      async function loadAlertHistory() {
+        const list = document.getElementById('alert-history-list');
+        const status = document.getElementById('alerts-status');
+        status.textContent = 'Loading alert history…';
+        try {
+          const result = await apiRequest('/api/alerts');
+          if (!result.alerts.length) {
+            list.textContent = 'No alerts recorded.';
+          } else {
+            list.innerHTML = result.alerts.map(alert => '<div class="flex justify-between gap-3 border-b border-slate-800 py-2"><span>' + escapeHtml(alert.alert_type) + ' · ' + escapeHtml(alert.status) + '<small class="block text-slate-500">' + escapeHtml(alert.message) + '</small></span><time class="text-slate-500">' + escapeHtml(new Date(alert.created_at).toLocaleString()) + '</time></div>').join('');
+          }
+          status.textContent = '';
+        } catch (error) { status.textContent = error.message; list.textContent = ''; }
       }
 
       // ================= SOS COUNTDOWN & AUDIO SIREN =================
@@ -4263,36 +4410,84 @@
         }
       }
 
-      function triggerSosCountdown() {
-        sosCount = 5;
-        document.getElementById('sos-counter').innerText = sosCount;
-        document.getElementById('sos-modal').classList.remove('hidden');
-        playSiren();
+      let sosParentAlertId = null;
+      let sosCompleting = false;
 
+      async function triggerSosCountdown() {
+        if (!authToken) { document.getElementById('auth-overlay').classList.remove('hidden'); return; }
         if (sosTimer) clearInterval(sosTimer);
+        sosParentAlertId = null;
+        sosCompleting = false;
+        try {
+          const result = await apiRequest('/api/alerts', { method: 'POST', body: JSON.stringify({
+            alert_type: 'SOS', status: 'COUNTDOWN_STARTED', message: 'SOS countdown started by user.'
+          }) });
+          sosParentAlertId = result.alert.id;
+          loadAlertHistory();
+        } catch (error) {
+          document.getElementById('sos-payload-preview').textContent = 'Alert history is unavailable. The countdown can continue, but this event may not be saved.';
+        }
+        sosCount = 5;
+        document.getElementById('sos-counter').innerText = String(sosCount);
+        document.getElementById('sos-modal').classList.remove('hidden');
+        document.getElementById('sos-modal-desc').textContent = 'This countdown records an alert event only. It does not send SMS or contact emergency services. Cancel or continue to the phone dialer.';
+        playSiren();
         sosTimer = setInterval(() => {
           sosCount--;
           if (sosCount <= 0) {
             clearInterval(sosTimer);
+            sosTimer = null;
             executeSosImmediate();
           } else {
-            document.getElementById('sos-counter').innerText = sosCount;
+            document.getElementById('sos-counter').innerText = String(sosCount);
           }
         }, 1000);
       }
 
-      function cancelSosCountdown() {
+      async function cancelSosCountdown() {
         if (sosTimer) clearInterval(sosTimer);
+        sosTimer = null;
         stopSiren();
         document.getElementById('sos-modal').classList.add('hidden');
+        const status = document.getElementById('sos-payload-preview');
+        if (sosParentAlertId) {
+          try {
+            await apiRequest('/api/alerts/' + encodeURIComponent(sosParentAlertId) + '/cancel', { method: 'POST', body: '{}' });
+            status.textContent = 'Countdown cancelled and recorded. No message was sent.';
+          } catch (error) { status.textContent = 'Countdown cancelled locally, but recording failed: ' + error.message; }
+          await loadAlertHistory();
+        } else {
+          status.textContent = 'Countdown cancelled locally. Alert history could not be saved.';
+        }
+        sosParentAlertId = null;
       }
 
-      function executeSosImmediate() {
+      async function executeSosImmediate(event) {
+        if (event) event.preventDefault();
+        if (sosCompleting) return;
+        sosCompleting = true;
+        if (sosTimer) clearInterval(sosTimer);
+        sosTimer = null;
         stopSiren();
         document.getElementById('sos-modal').classList.add('hidden');
-        const config = CITIES_CONFIG[currentCity];
-        alert(`🚨 EMERGENCY SOS BROADCAST SENT!\n\n• Live GPS Coordinates (${config.sosGps}) dispatched to designated contacts.\n• Karnataka Namma 112 Unified Police Response initiated.`);
-        window.location.href = "tel:112";
+        const status = document.getElementById('sos-payload-preview');
+        let recordState = 'The alert event could not be saved.';
+        if (sosParentAlertId) {
+          try {
+            const preparedRequest = apiRequest('/api/alerts', { method: 'POST', body: JSON.stringify({
+              alert_type: 'SOS', status: 'PREPARED', parent_alert_id: Number(sosParentAlertId),
+              message: 'Phone dialer action offered; user must complete the call. No SMS sent.'
+            }) });
+            const saved = await Promise.race([preparedRequest, new Promise(resolve => setTimeout(() => resolve(null), 900))]);
+            if (saved) recordState = 'The alert preparation was recorded.';
+          } catch (error) { recordState = 'The alert preparation could not be recorded.'; }
+          loadAlertHistory();
+        }
+        status.textContent = recordState + ' The phone dialer is opening; complete the call there. No SMS was sent and no emergency service was notified by RAKSHA.';
+        alert(recordState + ' The phone dialer will open. Complete the call there. RAKSHA did not send an SMS or notify emergency services.');
+        sosParentAlertId = null;
+        sosCompleting = false;
+        window.location.href = 'tel:112';
       }
 
       // ================= RAKSHAK AI CHATBOT =================
@@ -4321,7 +4516,7 @@
         messagesBox.innerHTML += `
           <div class="flex items-start justify-end gap-3">
             <div class="bg-purple-600 text-white rounded-2xl rounded-tr-sm p-3.5 text-xs max-w-md shadow-md">
-              ${text}
+              ${escapeHtml(text)}
             </div>
           </div>
         `;
@@ -4344,7 +4539,7 @@
           try {
             const resp = await fetch('/api/chat', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
               body: JSON.stringify({
                 messages: [{ role: 'user', text: text }]
               })
@@ -4367,7 +4562,7 @@
                 <i data-lucide="bot" class="w-4 h-4"></i>
               </div>
               <div class="bg-[#162238] border border-slate-800 rounded-2xl rounded-tl-sm p-4 text-xs text-slate-200 max-w-xl leading-relaxed space-y-2">
-                <p>${aiReply}</p>
+                <p>${escapeHtml(aiReply)}</p>
               </div>
             </div>
           `;
@@ -4379,7 +4574,7 @@
       // Initialize on DOM Ready
       window.addEventListener('DOMContentLoaded', () => {
         setCity('mysuru');
-        loadContacts();
+        restoreSession();
       });
     </script>
   </body>

@@ -1,0 +1,17 @@
+# Environment files may contain deployment secrets.
+.env*
+!.env.example
+
+# Local database files and sidecars.
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Local backups may contain account and contact data.
+backups/
+*.backup
+*.bak
+*.dump
