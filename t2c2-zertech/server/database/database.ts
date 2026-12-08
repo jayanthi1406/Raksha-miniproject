@@ -33,6 +33,12 @@ export function createPoolConfig(connectionString: string, env: NodeJS.ProcessEn
     // and replaces the explicit `ssl` option when SSL query parameters are present.
     // Supabase supplies credentials in URL userinfo, so discard stale overrides.
     const url = new URL(connectionString);
+    if (!url.hostname.toLowerCase().endsWith('.pooler.supabase.com') || (url.port && url.port !== '5432')) {
+      throw new Error('DATABASE_URL must use the Supabase Session Pooler on port 5432 in production.');
+    }
+    if (!/^postgres\.[a-z0-9]+$/i.test(decodeURIComponent(url.username))) {
+      throw new Error('DATABASE_URL must use the complete Supabase Session Pooler username: postgres.<PROJECT_REF>.');
+    }
     for (const parameter of ['user', 'password', 'ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat']) {
       url.searchParams.delete(parameter);
     }

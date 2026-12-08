@@ -73,7 +73,7 @@ test('production database configuration keeps strict TLS with the supplied Supab
 test('production database configuration normalizes single-line PEM newline separators', () => {
   const ca = '-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----';
   const config = createPoolConfig(
-    'postgresql://user:password@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require',
+    'postgresql://postgres.projectref123:p%40ssword@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require',
     { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: String.raw`-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----` },
   );
   const parsedClient = new Client(config) as unknown as {
@@ -88,6 +88,18 @@ test('production database configuration requires a trusted Supabase CA', () => {
   assert.throws(
     () => createPoolConfig('postgresql://user:password@pooler.example.com:6543/postgres?sslmode=require', { NODE_ENV: 'production' }),
     /SUPABASE_DB_CA_CERT must contain the Supabase database root certificate/,
+  );
+});
+
+test('production database configuration rejects non-session pooler credentials', () => {
+  const env = { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: 'test-root-certificate' };
+  assert.throws(
+    () => createPoolConfig('postgresql://postgres:encoded%40password@aws-0-ap-south-1.pooler.supabase.com:5432/postgres', env),
+    /complete Supabase Session Pooler username: postgres\.<PROJECT_REF>/,
+  );
+  assert.throws(
+    () => createPoolConfig('postgresql://postgres.projectref123:encoded%40password@aws-0-ap-south-1.pooler.supabase.com:6543/postgres', env),
+    /Supabase Session Pooler on port 5432/,
   );
 });
 
