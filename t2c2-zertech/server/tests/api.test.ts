@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
@@ -134,6 +135,109 @@ test('health endpoint reports API and PostgreSQL database readiness', async () =
   assert.equal(health.status, 200);
   assert.equal(health.data.status, 'ok');
   assert.equal(health.data.database, 'ok');
+});
+
+test('protected database diagnostic runs only SELECT 1 and returns masked connection metadata', async () => {
+  const token = randomBytes(32).toString('hex');
+  const fakePassword = 'diagnostic-only-password';
+  const fakeCertificate = 'diagnostic-only-certificate';
+  const fakeJwt = 'diagnostic-only-jwt-secret';
+  const previousEnv = {
+    token: process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN,
+    databaseUrl: process.env.DATABASE_URL,
+    certificate: process.env.SUPABASE_DB_CA_CERT,
+    jwt: process.env.JWT_SECRET,
+  };
+  const calls: string[] = [];
+  const diagnosticDb = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql !== 'SELECT 1') throw new Error('Diagnostic executed an unexpected query.');
+      return { rows: [{ '?column?': 1 }] };
+    },
+  } as unknown as AppDatabase;
+  const { app } = createApp({ db: diagnosticDb, jwtSecret: 'test-only-secret-at-least-32-characters' });
+  const diagnosticServer = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => diagnosticServer.once('listening', resolve));
+  const diagnosticUrl = `http://127.0.0.1:${(diagnosticServer.address() as AddressInfo).port}/api/diagnostics/database`;
+
+  process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = token;
+  process.env.DATABASE_URL = `postgresql://postgres.fygllfeyedkmzxapaeew:${encodeURIComponent(fakePassword)}@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require`;
+  process.env.SUPABASE_DB_CA_CERT = fakeCertificate;
+  process.env.JWT_SECRET = fakeJwt;
+  try {
+    delete process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN;
+    const disabled = await fetch(diagnosticUrl);
+    assert.equal(disabled.status, 404);
+    process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = token;
+
+    const unauthorized = await fetch(diagnosticUrl, { headers: { 'x-raksha-diagnostic-token': 'wrong-token' } });
+    assert.equal(unauthorized.status, 401);
+    const response = await fetch(diagnosticUrl, { headers: { 'x-raksha-diagnostic-token': token } });
+    assert.equal(response.status, 200);
+    const result = await response.json() as Record<string, unknown>;
+    assert.equal(result.databaseUrlPresent, true);
+    assert.equal(result.configurationParsed, true);
+    assert.equal(result.hostname, 'aws-0-ap-south-1.pooler.supabase.com');
+    assert.equal(result.port, 5432);
+    assert.equal(result.databaseName, 'postgres');
+    assert.equal(result.maskedUsername, 'postgres.fyg…eew');
+    assert.equal(result.usernameFormatValid, true);
+    assert.equal(result.expectedSessionPooler, true);
+    assert.equal(result.caCertificatePresent, true);
+    assert.equal(result.connection, 'ok');
+    const responseText = JSON.stringify(result);
+    for (const sensitiveValue of [token, fakePassword, fakeCertificate, fakeJwt, 'postgres.fygllfeyedkmzxapaeew']) {
+      assert.equal(responseText.includes(sensitiveValue), false);
+    }
+    assert.deepEqual(calls, ['SELECT 1']);
+  } finally {
+    if (previousEnv.token === undefined) delete process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN;
+    else process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = previousEnv.token;
+    if (previousEnv.databaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previousEnv.databaseUrl;
+    if (previousEnv.certificate === undefined) delete process.env.SUPABASE_DB_CA_CERT;
+    else process.env.SUPABASE_DB_CA_CERT = previousEnv.certificate;
+    if (previousEnv.jwt === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousEnv.jwt;
+    await new Promise<void>((resolve, reject) => diagnosticServer.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test('database diagnostic sanitizes PostgreSQL authentication errors', async () => {
+  const token = randomBytes(32).toString('hex');
+  const previousEnv = {
+    token: process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN,
+    databaseUrl: process.env.DATABASE_URL,
+    certificate: process.env.SUPABASE_DB_CA_CERT,
+  };
+  const failingDb = {
+    query: async () => { throw Object.assign(new Error('contains a password and certificate'), { code: '28P01' }); },
+  } as unknown as AppDatabase;
+  const { app } = createApp({ db: failingDb, jwtSecret: 'test-only-secret-at-least-32-characters' });
+  const diagnosticServer = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => diagnosticServer.once('listening', resolve));
+  const diagnosticUrl = `http://127.0.0.1:${(diagnosticServer.address() as AddressInfo).port}/api/diagnostics/database`;
+  process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = token;
+  process.env.DATABASE_URL = 'postgresql://postgres.projectref123:mock-password@aws-0-ap-south-1.pooler.supabase.com:5432/postgres';
+  process.env.SUPABASE_DB_CA_CERT = 'mock-certificate';
+  try {
+    const response = await fetch(diagnosticUrl, { headers: { 'x-raksha-diagnostic-token': token } });
+    assert.equal(response.status, 503);
+    const result = await response.json() as Record<string, unknown>;
+    assert.equal(result.connection, 'error');
+    assert.equal(result.errorCode, '28P01');
+    assert.equal('message' in result, false);
+    assert.equal(JSON.stringify(result).includes(token), false);
+  } finally {
+    if (previousEnv.token === undefined) delete process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN;
+    else process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = previousEnv.token;
+    if (previousEnv.databaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previousEnv.databaseUrl;
+    if (previousEnv.certificate === undefined) delete process.env.SUPABASE_DB_CA_CERT;
+    else process.env.SUPABASE_DB_CA_CERT = previousEnv.certificate;
+    await new Promise<void>((resolve, reject) => diagnosticServer.close((error) => error ? reject(error) : resolve()));
+  }
 });
 
 test('API CORS allows same-origin and Capacitor HTTPS while rejecting unknown origins', async () => {

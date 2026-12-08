@@ -4,11 +4,12 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
+import { Client } from 'pg';
 import { z } from 'zod';
 import type { AppDatabase } from './database/database.js';
-import { initializeDatabase, openDatabase, queryOne, transaction } from './database/database.js';
+import { createPoolConfig, initializeDatabase, openDatabase, queryOne, transaction } from './database/database.js';
 import { analyzeFraudInput, type FraudInputType } from './services/fraudAnalyzer.js';
 import { createAuthMiddleware, type AuthenticatedRequest } from './security/auth.js';
 import { errorHandler, HttpError, parseBody } from './http.js';
@@ -58,6 +59,55 @@ function isUniqueViolation(error: unknown): boolean {
   return !!error && typeof error === 'object' && 'code' in error && error.code === '23505';
 }
 
+function safeDatabaseConnectionInfo() {
+  const connectionString = process.env.DATABASE_URL;
+  const caCertificatePresent = !!process.env.SUPABASE_DB_CA_CERT?.trim();
+  if (!connectionString) {
+    return {
+      databaseUrlPresent: false, configurationParsed: false, hostname: null, port: null,
+      databaseName: null, maskedUsername: null, usernameFormatValid: false,
+      expectedSessionPooler: false, caCertificatePresent,
+    };
+  }
+
+  try {
+    const parsed = new Client(createPoolConfig(connectionString)) as unknown as {
+      connectionParameters: { host: string; port: number; database: string; user: string };
+    };
+    const { host, port, database, user } = parsed.connectionParameters;
+    const usernameMatch = /^postgres\.([a-z0-9]+)$/i.exec(user);
+    const reference = usernameMatch?.[1];
+    const maskedUsername = reference
+      ? `postgres.${reference.length <= 6 ? '•••' : `${reference.slice(0, 3)}…${reference.slice(-3)}`}`
+      : null;
+    return {
+      databaseUrlPresent: true, configurationParsed: true, hostname: host, port,
+      databaseName: database, maskedUsername, usernameFormatValid: !!reference,
+      expectedSessionPooler: host.toLowerCase().endsWith('.pooler.supabase.com') && port === 5432,
+      caCertificatePresent,
+    };
+  } catch {
+    return {
+      databaseUrlPresent: true, configurationParsed: false, hostname: null, port: null,
+      databaseName: null, maskedUsername: null, usernameFormatValid: false,
+      expectedSessionPooler: false, caCertificatePresent,
+    };
+  }
+}
+
+function diagnosticTokenMatches(expected: string, supplied: string): boolean {
+  const expectedDigest = createHash('sha256').update(expected).digest();
+  const suppliedDigest = createHash('sha256').update(supplied).digest();
+  return timingSafeEqual(expectedDigest, suppliedDigest);
+}
+
+function safePostgresErrorCode(error: unknown): string {
+  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code)) {
+    return error.code;
+  }
+  return 'CONNECTION_ERROR';
+}
+
 export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   app.set('trust proxy', 1);
@@ -103,6 +153,23 @@ export function createApp(options: CreateAppOptions = {}) {
         errorCode: typeof details.code === 'string' ? details.code : undefined,
       });
       res.status(503).json({ status: 'error', database: 'error', time: new Date().toISOString() });
+    }
+  }));
+  app.get('/api/diagnostics/database', rateLimit({ windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: false, legacyHeaders: false }), asyncRoute(async (req, res) => {
+    const expectedToken = process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN;
+    if (!expectedToken) return res.sendStatus(404);
+    const suppliedToken = req.get('x-raksha-diagnostic-token') || '';
+    if (!diagnosticTokenMatches(expectedToken, suppliedToken)) return res.sendStatus(401);
+
+    const info = safeDatabaseConnectionInfo();
+    if (!info.databaseUrlPresent || !info.configurationParsed) {
+      return res.status(503).json({ ...info, connection: 'not_attempted' });
+    }
+    try {
+      await database.query('SELECT 1');
+      return res.json({ ...info, connection: 'ok' });
+    } catch (error) {
+      return res.status(503).json({ ...info, connection: 'error', errorCode: safePostgresErrorCode(error) });
     }
   }));
   app.use('/api', (req, _res, next) => {
