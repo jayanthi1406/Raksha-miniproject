@@ -24,7 +24,7 @@ Install Node.js 24 and the dependencies:
 npm ci
 ```
 
-Create a Supabase Free project, copy its shared **Transaction pooler** connection string from **Connect**, and place it in `.env` as `DATABASE_URL`. The transaction pooler is intended for serverless clients. Use the pooler string with SSL enabled; do not use a direct database URL for Vercel. Set `JWT_SECRET` to a random value at least 32 characters long.
+Create a Supabase Free project, copy its shared **Transaction pooler** connection string from **Connect**, and place it in `.env` as `DATABASE_URL`. The transaction pooler is intended for serverless clients. In **Database Settings → SSL Configuration**, download the database root certificate and set its PEM contents as `SUPABASE_DB_CA_CERT` (required in production, also use locally to verify TLS). Set `JWT_SECRET` to a random value at least 32 characters long.
 
 ```sh
 npm run dev
@@ -37,6 +37,7 @@ The API initializes the versioned PostgreSQL schema at startup. The schema prese
 | Variable | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Yes | Supabase shared transaction-pooler PostgreSQL URL, with SSL required. Keep it server-side. |
+| `SUPABASE_DB_CA_CERT` | Yes in production | PEM contents of the Supabase database root certificate. Enables encrypted TLS with certificate-chain and hostname verification. |
 | `JWT_SECRET` | Yes in production | Random secret of at least 32 characters for existing one-hour JWTs. |
 | `PG_POOL_MAX` | No | Per-function connection cap; defaults to 1 for serverless. |
 | `PORT` | No | Local Express port; defaults to 3000. |
@@ -75,6 +76,7 @@ The Vercel project root must be `t2c2-zertech`. `vercel.json` builds Vite to sta
 Create the Supabase Free project first, then create the Vercel Hobby project from the repository and set the project root. In Vercel Production and Preview environment variables, set:
 
 - `DATABASE_URL`: Supabase shared Transaction pooler URL from **Connect**; use SSL and keep the password private.
+- `SUPABASE_DB_CA_CERT`: PEM contents of the database root certificate downloaded from **Database Settings → SSL Configuration**. Keep this server-side. The connection retains certificate-chain and hostname verification; the code removes SSL query options from `DATABASE_URL` because `pg` otherwise replaces the explicit TLS configuration parsed from its URL.
 - `JWT_SECRET`: a newly generated random secret with at least 32 characters.
 - `PG_POOL_MAX`: `1` (optional; this is already the default).
 - `GEMINI_API_KEY`: optional; omit to leave chat disabled.

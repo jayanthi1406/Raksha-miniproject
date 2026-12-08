@@ -1,4 +1,4 @@
-import { Pool, types, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
+import { Pool, types, type PoolClient, type PoolConfig, type QueryResult, type QueryResultRow } from 'pg';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,14 +17,36 @@ types.setTypeParser(20, (value) => {
 
 export function openDatabase(connectionString = process.env.DATABASE_URL): AppDatabase {
   if (!connectionString) throw new Error('DATABASE_URL must be configured. Use the Supabase PostgreSQL connection pooler URL.');
-  return new Pool({
-    connectionString,
-    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: true } : undefined,
-    max: Number(process.env.PG_POOL_MAX) || 1,
+  return new Pool(createPoolConfig(connectionString));
+}
+
+export function createPoolConfig(connectionString: string, env: NodeJS.ProcessEnv = process.env): PoolConfig {
+  const isProduction = env.NODE_ENV === 'production';
+  let sanitizedConnectionString = connectionString;
+  let ssl: PoolConfig['ssl'];
+
+  const ca = env.SUPABASE_DB_CA_CERT?.replace(/\\n/g, '\n').trim();
+  if (isProduction || ca) {
+    if (!ca && isProduction) throw new Error('SUPABASE_DB_CA_CERT must contain the Supabase database root certificate in production.');
+
+    // pg-connection-string replaces the explicit `ssl` option whenever the URL
+    // contains SSL query parameters. Keep connection details but configure TLS here.
+    const url = new URL(connectionString);
+    for (const parameter of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat']) {
+      url.searchParams.delete(parameter);
+    }
+    sanitizedConnectionString = url.toString();
+    if (ca) ssl = { ca, rejectUnauthorized: true };
+  }
+
+  return {
+    connectionString: sanitizedConnectionString,
+    ssl,
+    max: Number(env.PG_POOL_MAX) || 1,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
-    allowExitOnIdle: process.env.NODE_ENV === 'test',
-  });
+    allowExitOnIdle: env.NODE_ENV === 'test',
+  };
 }
 
 export function initializeDatabase(db: AppDatabase): Promise<void> {

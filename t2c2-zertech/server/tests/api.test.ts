@@ -3,8 +3,9 @@ import { after, before, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { DataType, newDb } from 'pg-mem';
+import { Client } from 'pg';
 import { createApp } from '../app.js';
-import { initializeDatabase, type AppDatabase } from '../database/database.js';
+import { createPoolConfig, initializeDatabase, type AppDatabase } from '../database/database.js';
 
 let db: AppDatabase;
 let server: Server;
@@ -41,6 +42,48 @@ before(async () => {
 after(async () => {
   if (server?.listening) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   await db.end();
+});
+
+test('production database configuration keeps strict TLS with the supplied Supabase CA', () => {
+  const ca = '-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----';
+  const config = createPoolConfig(
+    'postgresql://user:password@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require&application_name=raksha',
+    { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: ca },
+  );
+  const parsedClient = new Client(config) as unknown as {
+    connectionParameters: {
+      ssl?: { ca?: string; rejectUnauthorized?: boolean };
+      host: string;
+      application_name?: string;
+    };
+  };
+
+  assert.equal(parsedClient.connectionParameters.ssl?.ca, ca);
+  assert.equal(parsedClient.connectionParameters.ssl?.rejectUnauthorized, true);
+  assert.equal(parsedClient.connectionParameters.host, 'aws-0-ap-south-1.pooler.supabase.com');
+  assert.equal(parsedClient.connectionParameters.application_name, 'raksha');
+  assert.doesNotMatch(config.connectionString ?? '', /sslmode=/i);
+});
+
+test('production database configuration normalizes single-line PEM newline separators', () => {
+  const ca = '-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----';
+  const config = createPoolConfig(
+    'postgresql://user:password@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require',
+    { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: String.raw`-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----` },
+  );
+  const parsedClient = new Client(config) as unknown as {
+    connectionParameters: { ssl?: { ca?: string; rejectUnauthorized?: boolean } };
+  };
+
+  assert.equal(parsedClient.connectionParameters.ssl?.ca, ca);
+  assert.equal(parsedClient.connectionParameters.ssl?.rejectUnauthorized, true);
+});
+
+test('production database configuration requires a trusted Supabase CA', () => {
+  assert.throws(
+    () => createPoolConfig('postgresql://user:password@pooler.example.com:6543/postgres?sslmode=require', { NODE_ENV: 'production' }),
+    /SUPABASE_DB_CA_CERT must contain the Supabase database root certificate/,
+  );
 });
 
 test('failed database initialization can be retried successfully', async () => {
