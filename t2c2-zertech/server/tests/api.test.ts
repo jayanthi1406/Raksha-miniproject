@@ -47,13 +47,15 @@ after(async () => {
 test('production database configuration keeps strict TLS with the supplied Supabase CA', () => {
   const ca = '-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----';
   const config = createPoolConfig(
-    'postgresql://user:password@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require&application_name=raksha',
+    'postgresql://postgres.projectref123:p%40ss%3Aword%23%2F%25@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require&application_name=raksha&user=stale-user&password=stale-password',
     { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: ca },
   );
   const parsedClient = new Client(config) as unknown as {
     connectionParameters: {
       ssl?: { ca?: string; rejectUnauthorized?: boolean };
       host: string;
+      user: string;
+      password: string;
       application_name?: string;
     };
   };
@@ -61,8 +63,11 @@ test('production database configuration keeps strict TLS with the supplied Supab
   assert.equal(parsedClient.connectionParameters.ssl?.ca, ca);
   assert.equal(parsedClient.connectionParameters.ssl?.rejectUnauthorized, true);
   assert.equal(parsedClient.connectionParameters.host, 'aws-0-ap-south-1.pooler.supabase.com');
+  assert.equal(parsedClient.connectionParameters.user, 'postgres.projectref123');
+  assert.equal(parsedClient.connectionParameters.password, 'p@ss:word#/%');
   assert.equal(parsedClient.connectionParameters.application_name, 'raksha');
   assert.doesNotMatch(config.connectionString ?? '', /sslmode=/i);
+  assert.doesNotMatch(config.connectionString ?? '', /[?&](user|password)=/i);
 });
 
 test('production database configuration normalizes single-line PEM newline separators', () => {

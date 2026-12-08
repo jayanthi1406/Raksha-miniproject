@@ -29,10 +29,11 @@ export function createPoolConfig(connectionString: string, env: NodeJS.ProcessEn
   if (isProduction || ca) {
     if (!ca && isProduction) throw new Error('SUPABASE_DB_CA_CERT must contain the Supabase database root certificate in production.');
 
-    // pg-connection-string replaces the explicit `ssl` option whenever the URL
-    // contains SSL query parameters. Keep connection details but configure TLS here.
+    // pg-connection-string lets query parameters override URL authority credentials
+    // and replaces the explicit `ssl` option when SSL query parameters are present.
+    // Supabase supplies credentials in URL userinfo, so discard stale overrides.
     const url = new URL(connectionString);
-    for (const parameter of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat']) {
+    for (const parameter of ['user', 'password', 'ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat']) {
       url.searchParams.delete(parameter);
     }
     sanitizedConnectionString = url.toString();
