@@ -43,6 +43,32 @@ after(async () => {
   await db.end();
 });
 
+test('failed database initialization can be retried successfully', async () => {
+  const memoryDb = newDb({ autoCreateForeignKeyIndices: true });
+  memoryDb.public.registerFunction({ name: 'btrim', args: [DataType.text], returns: DataType.text, implementation: (value: string) => value.trim() });
+  memoryDb.public.registerFunction({ name: 'char_length', args: [DataType.text], returns: DataType.integer, implementation: (value: string) => value.length });
+  const adapter = memoryDb.adapters.createPg();
+  const pool = new adapter.Pool();
+  let connectAttempts = 0;
+  const retryableDb = {
+    connect: async () => {
+      connectAttempts += 1;
+      if (connectAttempts === 1) throw Object.assign(new Error('temporary test connection failure'), { code: 'ECONNRESET' });
+      return pool.connect();
+    },
+  } as unknown as AppDatabase;
+
+  try {
+    await assert.rejects(initializeDatabase(retryableDb), /temporary test connection failure/);
+    await initializeDatabase(retryableDb);
+    assert.equal(connectAttempts, 2);
+    const migration = await pool.query('SELECT version FROM schema_migrations');
+    assert.equal(migration.rows[0].version, 1);
+  } finally {
+    await pool.end();
+  }
+});
+
 test('health endpoint reports API and PostgreSQL database readiness', async () => {
   const health = await request('/api/health');
   assert.equal(health.status, 200);

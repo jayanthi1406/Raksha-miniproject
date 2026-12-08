@@ -31,11 +31,16 @@ export function initializeDatabase(db: AppDatabase): Promise<void> {
   let pending = initialized.get(db);
   if (!pending) {
     pending = (async () => {
-      const sql = await fs.readFile(path.join(migrationDir, '001_initial.sql'), 'utf8');
-      await transaction(db, async (client) => {
-        await client.query(sql);
-        await client.query('INSERT INTO schema_migrations (version) VALUES (1) ON CONFLICT (version) DO NOTHING');
-      });
+      try {
+        const sql = await fs.readFile(path.join(migrationDir, '001_initial.sql'), 'utf8');
+        await transaction(db, async (client) => {
+          await client.query(sql);
+          await client.query('INSERT INTO schema_migrations (version) VALUES (1) ON CONFLICT (version) DO NOTHING');
+        });
+      } catch (error) {
+        initialized.delete(db);
+        throw error;
+      }
     })();
     initialized.set(db, pending);
   }

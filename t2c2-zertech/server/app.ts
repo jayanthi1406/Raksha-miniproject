@@ -89,11 +89,19 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', asyncRoute(async (_req, res) => {
+    let stage: 'initializeDatabase' | 'healthQuery' = 'initializeDatabase';
     try {
       await initializeDatabase(database);
+      stage = 'healthQuery';
       await database.query('SELECT 1');
       res.json({ status: 'ok', database: 'ok', time: new Date().toISOString() });
-    } catch {
+    } catch (error) {
+      const details = error && typeof error === 'object' ? error as { name?: unknown; code?: unknown } : {};
+      console.error('Database health check failed', {
+        stage,
+        errorName: typeof details.name === 'string' ? details.name : 'UnknownError',
+        errorCode: typeof details.code === 'string' ? details.code : undefined,
+      });
       res.status(503).json({ status: 'error', database: 'error', time: new Date().toISOString() });
     }
   }));
