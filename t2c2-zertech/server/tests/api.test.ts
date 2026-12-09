@@ -45,15 +45,14 @@ after(async () => {
   await db.end();
 });
 
-test('production database configuration keeps strict TLS with the supplied Supabase CA', () => {
-  const ca = '-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----';
+test('production PostgreSQL config accepts a Neon pooled URL with strict TLS', () => {
   const config = createPoolConfig(
-    'postgresql://postgres.projectref123:p%40ss%3Aword%23%2F%25@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require&application_name=raksha&user=stale-user&password=stale-password',
-    { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: ca },
+    'postgresql://neondb_owner:p%40ssword@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=verify-full&channel_binding=require',
+    { NODE_ENV: 'production' },
   );
   const parsedClient = new Client(config) as unknown as {
     connectionParameters: {
-      ssl?: { ca?: string; rejectUnauthorized?: boolean };
+      ssl?: unknown;
       host: string;
       user: string;
       password: string;
@@ -61,46 +60,50 @@ test('production database configuration keeps strict TLS with the supplied Supab
     };
   };
 
-  assert.equal(parsedClient.connectionParameters.ssl?.ca, ca);
-  assert.equal(parsedClient.connectionParameters.ssl?.rejectUnauthorized, true);
-  assert.equal(parsedClient.connectionParameters.host, 'aws-0-ap-south-1.pooler.supabase.com');
-  assert.equal(parsedClient.connectionParameters.user, 'postgres.projectref123');
-  assert.equal(parsedClient.connectionParameters.password, 'p@ss:word#/%');
-  assert.equal(parsedClient.connectionParameters.application_name, 'raksha');
-  assert.doesNotMatch(config.connectionString ?? '', /sslmode=/i);
-  assert.doesNotMatch(config.connectionString ?? '', /[?&](user|password)=/i);
+  assert.ok(parsedClient.connectionParameters.ssl);
+  assert.equal(parsedClient.connectionParameters.host, 'ep-example-pooler.ap-southeast-1.aws.neon.tech');
+  assert.equal(parsedClient.connectionParameters.user, 'neondb_owner');
+  assert.equal(parsedClient.connectionParameters.password, 'p@ssword');
+  assert.doesNotMatch(config.connectionString ?? '', /sslmode=require/i);
 });
 
-test('production database configuration normalizes single-line PEM newline separators', () => {
-  const ca = '-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----';
+test('production PostgreSQL config removes stale credential overrides', () => {
   const config = createPoolConfig(
-    'postgresql://postgres.projectref123:p%40ssword@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require',
-    { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: String.raw`-----BEGIN CERTIFICATE-----\ntest-root-certificate\n-----END CERTIFICATE-----` },
+    'postgresql://neondb_owner:p%40ssword@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=verify-full&channel_binding=require&user=stale-user&password=stale-password',
+    { NODE_ENV: 'production' },
   );
   const parsedClient = new Client(config) as unknown as {
-    connectionParameters: { ssl?: { ca?: string; rejectUnauthorized?: boolean } };
+    connectionParameters: { user: string; password: string };
   };
 
-  assert.equal(parsedClient.connectionParameters.ssl?.ca, ca);
-  assert.equal(parsedClient.connectionParameters.ssl?.rejectUnauthorized, true);
+  assert.equal(parsedClient.connectionParameters.user, 'neondb_owner');
+  assert.equal(parsedClient.connectionParameters.password, 'p@ssword');
+  assert.doesNotMatch(config.connectionString ?? '', /[?&]user=/i);
+  assert.doesNotMatch(config.connectionString ?? '', /[?&]password=/i);
 });
 
-test('production database configuration requires a trusted Supabase CA', () => {
+test('production PostgreSQL config rejects weaker SSL modes', () => {
   assert.throws(
-    () => createPoolConfig('postgresql://user:password@pooler.example.com:6543/postgres?sslmode=require', { NODE_ENV: 'production' }),
-    /SUPABASE_DB_CA_CERT must contain the Supabase database root certificate/,
+    () => createPoolConfig(
+      'postgresql://neondb_owner:test-password@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require',
+      { NODE_ENV: 'production' },
+    ),
+    /sslmode=verify-full/,
   );
 });
 
-test('production database configuration rejects non-session pooler credentials', () => {
-  const env = { NODE_ENV: 'production', SUPABASE_DB_CA_CERT: 'test-root-certificate' };
+test('PostgreSQL config rejects malformed and incomplete credentials', () => {
   assert.throws(
-    () => createPoolConfig('postgresql://postgres:encoded%40password@aws-0-ap-south-1.pooler.supabase.com:5432/postgres', env),
-    /complete Supabase Session Pooler username: postgres\.<PROJECT_REF>/,
+    () => createPoolConfig('not-a-valid-database-url', { NODE_ENV: 'production' }),
+    /valid PostgreSQL URL/,
   );
+
   assert.throws(
-    () => createPoolConfig('postgresql://postgres.projectref123:encoded%40password@aws-0-ap-south-1.pooler.supabase.com:6543/postgres', env),
-    /Supabase Session Pooler on port 5432/,
+    () => createPoolConfig(
+      'postgresql://neondb_owner@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=verify-full',
+      { NODE_ENV: 'production' },
+    ),
+    /valid PostgreSQL connection credentials/,
   );
 });
 
@@ -137,15 +140,13 @@ test('health endpoint reports API and PostgreSQL database readiness', async () =
   assert.equal(health.data.database, 'ok');
 });
 
-test('protected database diagnostic runs only SELECT 1 and returns masked connection metadata', async () => {
+test('protected database diagnostic runs SELECT 1 and returns masked Neon metadata', async () => {
   const token = randomBytes(32).toString('hex');
   const fakePassword = 'diagnostic-only-password';
-  const fakeCertificate = 'diagnostic-only-certificate';
   const fakeJwt = 'diagnostic-only-jwt-secret';
   const previousEnv = {
     token: process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN,
     databaseUrl: process.env.DATABASE_URL,
-    certificate: process.env.SUPABASE_DB_CA_CERT,
     jwt: process.env.JWT_SECRET,
   };
   const calls: string[] = [];
@@ -162,8 +163,10 @@ test('protected database diagnostic runs only SELECT 1 and returns masked connec
   const diagnosticUrl = `http://127.0.0.1:${(diagnosticServer.address() as AddressInfo).port}/api/diagnostics/database`;
 
   process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = token;
-  process.env.DATABASE_URL = `postgresql://postgres.fygllfeyedkmzxapaeew:${encodeURIComponent(fakePassword)}@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require`;
-  process.env.SUPABASE_DB_CA_CERT = fakeCertificate;
+  process.env.DATABASE_URL =
+    `postgresql://neondb_owner:${encodeURIComponent(fakePassword)}` +
+    '@ep-test-pooler.ap-southeast-1.aws.neon.tech/neondb' +
+    '?sslmode=verify-full&channel_binding=require';
   process.env.JWT_SECRET = fakeJwt;
   try {
     delete process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN;
@@ -171,23 +174,31 @@ test('protected database diagnostic runs only SELECT 1 and returns masked connec
     assert.equal(disabled.status, 404);
     process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = token;
 
-    const unauthorized = await fetch(diagnosticUrl, { headers: { 'x-raksha-diagnostic-token': 'wrong-token' } });
+    const unauthorized = await fetch(diagnosticUrl, {
+      headers: { 'x-raksha-diagnostic-token': 'wrong-token' },
+    });
     assert.equal(unauthorized.status, 401);
-    const response = await fetch(diagnosticUrl, { headers: { 'x-raksha-diagnostic-token': token } });
+
+    const response = await fetch(diagnosticUrl, {
+      headers: { 'x-raksha-diagnostic-token': token },
+    });
     assert.equal(response.status, 200);
     const result = await response.json() as Record<string, unknown>;
     assert.equal(result.databaseUrlPresent, true);
     assert.equal(result.configurationParsed, true);
-    assert.equal(result.hostname, 'aws-0-ap-south-1.pooler.supabase.com');
+    assert.equal(result.hostname, 'ep-test-pooler.ap-southeast-1.aws.neon.tech');
     assert.equal(result.port, 5432);
-    assert.equal(result.databaseName, 'postgres');
-    assert.equal(result.maskedUsername, 'postgres.fyg…eew');
-    assert.equal(result.usernameFormatValid, true);
-    assert.equal(result.expectedSessionPooler, true);
-    assert.equal(result.caCertificatePresent, true);
+    assert.equal(result.databaseName, 'neondb');
+    assert.equal(result.maskedUsername, 'neo…ner');
+    assert.equal(result.usernamePresent, true);
+    assert.equal(result.passwordPresent, true);
+    assert.equal(result.hostIsNeon, true);
+    assert.equal(result.pooledConnection, true);
+    assert.equal(result.sslMode, 'verify-full');
     assert.equal(result.connection, 'ok');
+
     const responseText = JSON.stringify(result);
-    for (const sensitiveValue of [token, fakePassword, fakeCertificate, fakeJwt, 'postgres.fygllfeyedkmzxapaeew']) {
+    for (const sensitiveValue of [token, fakePassword, fakeJwt, 'neondb_owner']) {
       assert.equal(responseText.includes(sensitiveValue), false);
     }
     assert.deepEqual(calls, ['SELECT 1']);
@@ -196,11 +207,11 @@ test('protected database diagnostic runs only SELECT 1 and returns masked connec
     else process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = previousEnv.token;
     if (previousEnv.databaseUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previousEnv.databaseUrl;
-    if (previousEnv.certificate === undefined) delete process.env.SUPABASE_DB_CA_CERT;
-    else process.env.SUPABASE_DB_CA_CERT = previousEnv.certificate;
     if (previousEnv.jwt === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = previousEnv.jwt;
-    await new Promise<void>((resolve, reject) => diagnosticServer.close((error) => error ? reject(error) : resolve()));
+    await new Promise<void>((resolve, reject) =>
+      diagnosticServer.close((error) => error ? reject(error) : resolve())
+    );
   }
 });
 
@@ -209,20 +220,24 @@ test('database diagnostic sanitizes PostgreSQL authentication errors', async () 
   const previousEnv = {
     token: process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN,
     databaseUrl: process.env.DATABASE_URL,
-    certificate: process.env.SUPABASE_DB_CA_CERT,
   };
   const failingDb = {
-    query: async () => { throw Object.assign(new Error('contains a password and certificate'), { code: '28P01' }); },
+    query: async () => {
+      throw Object.assign(new Error('contains a password and connection details'), { code: '28P01' });
+    },
   } as unknown as AppDatabase;
   const { app } = createApp({ db: failingDb, jwtSecret: 'test-only-secret-at-least-32-characters' });
   const diagnosticServer = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => diagnosticServer.once('listening', resolve));
   const diagnosticUrl = `http://127.0.0.1:${(diagnosticServer.address() as AddressInfo).port}/api/diagnostics/database`;
   process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = token;
-  process.env.DATABASE_URL = 'postgresql://postgres.projectref123:mock-password@aws-0-ap-south-1.pooler.supabase.com:5432/postgres';
-  process.env.SUPABASE_DB_CA_CERT = 'mock-certificate';
+  process.env.DATABASE_URL =
+    'postgresql://neondb_owner:mock-password@' +
+    'ep-test-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=verify-full';
   try {
-    const response = await fetch(diagnosticUrl, { headers: { 'x-raksha-diagnostic-token': token } });
+    const response = await fetch(diagnosticUrl, {
+      headers: { 'x-raksha-diagnostic-token': token },
+    });
     assert.equal(response.status, 503);
     const result = await response.json() as Record<string, unknown>;
     assert.equal(result.connection, 'error');
@@ -234,9 +249,9 @@ test('database diagnostic sanitizes PostgreSQL authentication errors', async () 
     else process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN = previousEnv.token;
     if (previousEnv.databaseUrl === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previousEnv.databaseUrl;
-    if (previousEnv.certificate === undefined) delete process.env.SUPABASE_DB_CA_CERT;
-    else process.env.SUPABASE_DB_CA_CERT = previousEnv.certificate;
-    await new Promise<void>((resolve, reject) => diagnosticServer.close((error) => error ? reject(error) : resolve()));
+    await new Promise<void>((resolve, reject) =>
+      diagnosticServer.close((error) => error ? reject(error) : resolve())
+    );
   }
 });
 

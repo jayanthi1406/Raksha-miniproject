@@ -6,10 +6,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
-import { Client } from 'pg';
 import { z } from 'zod';
 import type { AppDatabase } from './database/database.js';
-import { createPoolConfig, initializeDatabase, openDatabase, queryOne, transaction } from './database/database.js';
+import { initializeDatabase, openDatabase, queryOne, transaction } from './database/database.js';
 import { analyzeFraudInput, type FraudInputType } from './services/fraudAnalyzer.js';
 import { createAuthMiddleware, type AuthenticatedRequest } from './security/auth.js';
 import { errorHandler, HttpError, parseBody } from './http.js';
@@ -61,37 +60,52 @@ function isUniqueViolation(error: unknown): boolean {
 
 function safeDatabaseConnectionInfo() {
   const connectionString = process.env.DATABASE_URL;
-  const caCertificatePresent = !!process.env.SUPABASE_DB_CA_CERT?.trim();
-  if (!connectionString) {
-    return {
-      databaseUrlPresent: false, configurationParsed: false, hostname: null, port: null,
-      databaseName: null, maskedUsername: null, usernameFormatValid: false,
-      expectedSessionPooler: false, caCertificatePresent,
-    };
-  }
+  const emptyInfo = {
+    databaseUrlPresent: Boolean(connectionString),
+    configurationParsed: false,
+    hostname: null as string | null,
+    port: null as number | null,
+    databaseName: null as string | null,
+    maskedUsername: null as string | null,
+    usernamePresent: false,
+    passwordPresent: false,
+    hostIsNeon: false,
+    pooledConnection: false,
+    sslMode: null as string | null,
+  };
+
+  if (!connectionString) return emptyInfo;
 
   try {
-    const parsed = new Client(createPoolConfig(connectionString)) as unknown as {
-      connectionParameters: { host: string; port: number; database: string; user: string };
-    };
-    const { host, port, database, user } = parsed.connectionParameters;
-    const usernameMatch = /^postgres\.([a-z0-9]+)$/i.exec(user);
-    const reference = usernameMatch?.[1];
-    const maskedUsername = reference
-      ? `postgres.${reference.length <= 6 ? '•••' : `${reference.slice(0, 3)}…${reference.slice(-3)}`}`
-      : null;
+    const url = new URL(connectionString);
+    if (!['postgres:', 'postgresql:'].includes(url.protocol)) return emptyInfo;
+
+    const username = decodeURIComponent(url.username);
+    const password = decodeURIComponent(url.password);
+    const databaseName = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+    const hostname = url.hostname.toLowerCase();
+
+    if (!username || !password || !databaseName || !hostname) return emptyInfo;
+
+    const maskedUsername = username.length <= 6
+      ? '•••'
+      : `${username.slice(0, 3)}…${username.slice(-3)}`;
+
     return {
-      databaseUrlPresent: true, configurationParsed: true, hostname: host, port,
-      databaseName: database, maskedUsername, usernameFormatValid: !!reference,
-      expectedSessionPooler: host.toLowerCase().endsWith('.pooler.supabase.com') && port === 5432,
-      caCertificatePresent,
+      databaseUrlPresent: true,
+      configurationParsed: true,
+      hostname: url.hostname,
+      port: url.port ? Number(url.port) : 5432,
+      databaseName,
+      maskedUsername,
+      usernamePresent: true,
+      passwordPresent: true,
+      hostIsNeon: hostname.endsWith('.neon.tech'),
+      pooledConnection: hostname.includes('-pooler'),
+      sslMode: url.searchParams.get('sslmode'),
     };
   } catch {
-    return {
-      databaseUrlPresent: true, configurationParsed: false, hostname: null, port: null,
-      databaseName: null, maskedUsername: null, usernameFormatValid: false,
-      expectedSessionPooler: false, caCertificatePresent,
-    };
+    return emptyInfo;
   }
 }
 

@@ -1,87 +1,150 @@
-import { Pool, types, type PoolClient, type PoolConfig, type QueryResult, type QueryResultRow } from 'pg';
+
+import {
+  Pool,
+  types,
+  type PoolClient,
+  type PoolConfig,
+  type QueryResult,
+  type QueryResultRow,
+} from 'pg';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type AppDatabase = Pool;
 export type DbClient = PoolClient;
-const migrationDir = fileURLToPath(new URL('./migrations/', import.meta.url));
+
+const migrationDir = fileURLToPath(
+  new URL('./migrations/', import.meta.url)
+);
+
 const initialized = new WeakMap<Pool, Promise<void>>();
 
-// The existing JSON API represents SQLite integer IDs as JavaScript numbers.
+// Preserve the existing API's safe JavaScript integer IDs.
 types.setTypeParser(20, (value) => {
   const id = Number(value);
-  if (!Number.isSafeInteger(id)) throw new Error('A database integer exceeds the API safe-integer range.');
+
+  if (!Number.isSafeInteger(id)) {
+    throw new Error(
+      'A database integer exceeds the API safe-integer range.'
+    );
+  }
+
   return id;
 });
 
-export function openDatabase(connectionString = process.env.DATABASE_URL): AppDatabase {
-  if (!connectionString) throw new Error('DATABASE_URL must be configured. Use the Supabase PostgreSQL connection pooler URL.');
+export function openDatabase(
+  connectionString = process.env.DATABASE_URL
+): AppDatabase {
+  if (!connectionString) {
+    throw new Error(
+      'DATABASE_URL must contain a valid PostgreSQL connection string.'
+    );
+  }
+
   return new Pool(createPoolConfig(connectionString));
 }
 
-export function createPoolConfig(connectionString: string, env: NodeJS.ProcessEnv = process.env): PoolConfig {
-  const isProduction = env.NODE_ENV === 'production';
-  let sanitizedConnectionString = connectionString;
-  let ssl: PoolConfig['ssl'];
+export function createPoolConfig(
+  connectionString: string,
+  env: NodeJS.ProcessEnv = process.env
+): PoolConfig {
+  let url: URL;
 
-  const ca = env.SUPABASE_DB_CA_CERT?.replace(/\\n/g, '\n').trim();
-  if (isProduction || ca) {
-    if (!ca && isProduction) throw new Error('SUPABASE_DB_CA_CERT must contain the Supabase database root certificate in production.');
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL is not a valid PostgreSQL URL.');
+  }
 
-    // pg-connection-string lets query parameters override URL authority credentials
-    // and replaces the explicit `ssl` option when SSL query parameters are present.
-    // Supabase supplies credentials in URL userinfo, so discard stale overrides.
-    const url = new URL(connectionString);
-    if (!url.hostname.toLowerCase().endsWith('.pooler.supabase.com') || (url.port && url.port !== '5432')) {
-      throw new Error('DATABASE_URL must use the Supabase Session Pooler on port 5432 in production.');
-    }
-    if (!/^postgres\.[a-z0-9]+$/i.test(decodeURIComponent(url.username))) {
-      throw new Error('DATABASE_URL must use the complete Supabase Session Pooler username: postgres.<PROJECT_REF>.');
-    }
-    for (const parameter of ['user', 'password', 'ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat']) {
-      url.searchParams.delete(parameter);
-    }
-    sanitizedConnectionString = url.toString();
-    if (ca) ssl = { ca, rejectUnauthorized: true };
+  if (
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    !url.hostname ||
+    !url.username ||
+    !url.password
+  ) {
+    throw new Error(
+      'DATABASE_URL must contain valid PostgreSQL connection credentials.'
+    );
+  }
+
+  // Require full TLS certificate and hostname verification in production.
+  if (
+    env.NODE_ENV === 'production' &&
+    url.searchParams.get('sslmode') !== 'verify-full'
+  ) {
+    throw new Error(
+      'Production DATABASE_URL must specify sslmode=verify-full.'
+    );
+  }
+
+  // Prevent query parameters from overriding URL credentials.
+  url.searchParams.delete('user');
+  url.searchParams.delete('password');
+
+  const max = Number(env.PG_POOL_MAX || 1);
+
+  if (!Number.isInteger(max) || max < 1) {
+    throw new Error('PG_POOL_MAX must be a positive integer.');
   }
 
   return {
-    connectionString: sanitizedConnectionString,
-    ssl,
-    max: Number(env.PG_POOL_MAX) || 1,
+    connectionString: url.toString(),
+    max,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
     allowExitOnIdle: env.NODE_ENV === 'test',
+    keepAlive: true,
   };
 }
 
-export function initializeDatabase(db: AppDatabase): Promise<void> {
+export function initializeDatabase(
+  db: AppDatabase
+): Promise<void> {
   let pending = initialized.get(db);
+
   if (!pending) {
     pending = (async () => {
       try {
-        const sql = await fs.readFile(path.join(migrationDir, '001_initial.sql'), 'utf8');
+        const sql = await fs.readFile(
+          path.join(migrationDir, '001_initial.sql'),
+          'utf8'
+        );
+
         await transaction(db, async (client) => {
           await client.query(sql);
-          await client.query('INSERT INTO schema_migrations (version) VALUES (1) ON CONFLICT (version) DO NOTHING');
+
+          await client.query(
+            `INSERT INTO schema_migrations (version)
+             VALUES (1)
+             ON CONFLICT (version) DO NOTHING`
+          );
         });
       } catch (error) {
         initialized.delete(db);
         throw error;
       }
     })();
+
     initialized.set(db, pending);
   }
+
   return pending;
 }
 
-export async function transaction<T>(db: AppDatabase, work: (client: DbClient) => Promise<T>): Promise<T> {
+export async function transaction<T>(
+  db: AppDatabase,
+  work: (client: DbClient) => Promise<T>
+): Promise<T> {
   const client = await db.connect();
+
   try {
     await client.query('BEGIN');
+
     const result = await work(client);
+
     await client.query('COMMIT');
+
     return result;
   } catch (error) {
     await client.query('ROLLBACK');
@@ -91,7 +154,15 @@ export async function transaction<T>(db: AppDatabase, work: (client: DbClient) =
   }
 }
 
-export async function queryOne<T extends QueryResultRow>(db: AppDatabase, sql: string, values: unknown[] = []): Promise<T | undefined> {
-  const result: QueryResult<T> = await db.query<T>(sql, values);
+export async function queryOne<
+  T extends QueryResultRow
+>(
+  db: AppDatabase,
+  sql: string,
+  values: unknown[] = []
+): Promise<T | undefined> {
+  const result: QueryResult<T> =
+    await db.query<T>(sql, values);
+
   return result.rows[0];
 }

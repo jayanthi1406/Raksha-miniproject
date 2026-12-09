@@ -1,6 +1,6 @@
 # RAKSHA
 
-RAKSHA is a college project with a Vite website, an Express API, a Supabase PostgreSQL database, and a Capacitor Android wrapper. The website and Android app use the same API and database. The original Kotlin app source remains in `app/src/main/java`.
+RAKSHA is a college project with a Vite website, an Express API, a Neon PostgreSQL database, and a Capacitor Android wrapper. The website and Android app use the same API and database. The original Kotlin app source remains in `app/src/main/java`.
 
 ## Architecture
 
@@ -8,11 +8,11 @@ RAKSHA is a college project with a Vite website, an Express API, a Supabase Post
 flowchart LR
   Web[Vite static website] -->|same-origin /api| API[Express Vercel Function]
   Android[Capacitor Android app] -->|HTTPS /api| API
-  API -->|session pooler| DB[(Supabase PostgreSQL)]
+  API -->|pooled PostgreSQL connection| DB[(Neon PostgreSQL)]
   API -. optional server-only key .-> Gemini[Gemini API]
 ```
 
-The code targets Vercel Hobby and Supabase Free. Do not select a paid plan, enable paid usage, or add billing details. There is no Cloudflare deployment configuration. The old paid Render configuration was removed so it cannot be selected accidentally.
+The code targets Vercel Hobby and the Neon Free plan. Keep the deployment on the intended free plans, review each provider's current usage limits, and do not enable paid usage or billing. There is no Cloudflare deployment configuration. The old paid Render configuration was removed so it cannot be selected accidentally.
 
 Fraud detection is rule-based. The full SMS, URL, or caller input is analyzed in memory and is not saved; only the summary is recorded. Gemini chat is optional and requires a server-side `GEMINI_API_KEY` only when enabled.
 
@@ -24,7 +24,9 @@ Install Node.js 24 and the dependencies:
 npm ci
 ```
 
-Create a Supabase Free project, copy its shared **Session pooler** connection string from **Connect**, and place it in `.env` as `DATABASE_URL`. Use the exact pooler username (`postgres.<PROJECT_REF>`) and percent-encode reserved characters in the password. The expected URL shape is `postgresql://postgres.<PROJECT_REF>:<URL_ENCODED_PASSWORD>@<REGION>.pooler.supabase.com:5432/postgres?sslmode=require`. In **Database Settings → SSL Configuration**, download the database root certificate and set its PEM contents as `SUPABASE_DB_CA_CERT` (required in production, also use locally to verify TLS). Set `JWT_SECRET` to a random value at least 32 characters long.
+Create a Neon project and database. In the Neon **Connect** dialog, select the pooled connection option and copy its connection string. Place it in `.env` as `DATABASE_URL`. Use the pooled hostname (which contains `-pooler`), keep the role and database supplied by Neon, and percent-encode reserved characters in the password. The connection URL must use `sslmode=verify-full`; preserve `channel_binding=require` when it is included in the Neon connection string. No separate CA-certificate environment variable is required; this application uses the TLS settings in the Neon connection URL.
+
+Set `JWT_SECRET` to a random value at least 32 characters long. Keep `.env` private and never commit real database credentials or secrets.
 
 ```sh
 npm run dev
@@ -36,9 +38,8 @@ The API initializes the versioned PostgreSQL schema at startup. The schema prese
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Yes | Supabase Session Pooler URL on port 5432, using `postgres.<PROJECT_REF>` and SSL. Keep it server-side. |
-| `SUPABASE_DB_CA_CERT` | Yes in production | PEM contents of the Supabase database root certificate. Enables encrypted TLS with certificate-chain and hostname verification. |
-| `JWT_SECRET` | Yes in production | Random secret of at least 32 characters for existing one-hour JWTs. |
+| `DATABASE_URL` | Yes | Neon pooled PostgreSQL connection URL with `sslmode=verify-full`. Keep it server-side. |
+| `JWT_SECRET` | Yes in production | Random secret of at least 32 characters for existing one-hour JWTs. Keep it stable across deployments; replacing it invalidates existing sessions. |
 | `PG_POOL_MAX` | No | Per-function connection cap; defaults to 1 for serverless. |
 | `PORT` | No | Local Express port; defaults to 3000. |
 | `GEMINI_API_KEY` | No | Optional server-only Gemini chat key. |
@@ -71,17 +72,18 @@ Alert finalization uses a transaction that locks the countdown row. A partial un
 
 ## Deploy
 
-The Vercel project root must be `t2c2-zertech`. `vercel.json` builds Vite to static `dist` assets and routes `/api/*` to the Express serverless function. Express does not serve the static files in production. Both services should use free plans only.
+The Vercel project root must be `t2c2-zertech`. `vercel.json` builds Vite to static `dist` assets and routes `/api/*` to the Express serverless function. Express does not serve the static files in production. Keep the project on Vercel Hobby and the database on the Neon Free plan, subject to each provider's current limits.
 
-Create the Supabase Free project first, then create the Vercel Hobby project from the repository and set the project root. In Vercel Production and Preview environment variables, set:
+Create the Neon project first, enable pooled connections, then create the Vercel Hobby project from the repository and set the project root. In Vercel Production and Preview environment variables, set:
 
-- `DATABASE_URL`: Supabase shared Session pooler URL from **Connect**; preserve the complete `postgres.<PROJECT_REF>` username, URL-encode password characters as needed, and keep the value private.
-- `SUPABASE_DB_CA_CERT`: PEM contents of the database root certificate downloaded from **Database Settings → SSL Configuration**. Keep this server-side. The connection retains certificate-chain and hostname verification; the code removes SSL query options from `DATABASE_URL` because `pg` otherwise replaces the explicit TLS configuration parsed from its URL.
-- `JWT_SECRET`: a newly generated random secret with at least 32 characters.
+- `DATABASE_URL`: Neon pooled PostgreSQL connection URL from **Connect**. Confirm the hostname contains `-pooler`, keep `sslmode=verify-full`, preserve `channel_binding=require` when present, and keep the value private.
+- `JWT_SECRET`: a random secret with at least 32 characters. Keep the existing production value when migrating an already deployed installation, so existing sessions remain valid; do not expose it in the Vite bundle.
 - `PG_POOL_MAX`: `1` (optional; this is already the default).
 - `GEMINI_API_KEY`: optional; omit to leave chat disabled.
 
-Build and deploy only after reviewing the exact Vercel plan and confirming it is Hobby. The database stays on Supabase Free. Do not enable paid usage or billing. Once Vercel supplies the HTTPS hostname, put that origin into `.env` as `RAKSHA_API_BASE_URL` to build Android:
+Never put `DATABASE_URL`, `JWT_SECRET`, or `GEMINI_API_KEY` in a `VITE_` variable. Build and deploy only after reviewing the exact Vercel plan and confirming it is Hobby and the Neon plan/usage is within the intended free allowance.
+
+Once Vercel supplies the HTTPS hostname, put that origin into `.env` as `RAKSHA_API_BASE_URL` to build Android:
 
 ```sh
 npm run android:sync
@@ -102,4 +104,4 @@ npm run build
 npm test
 ```
 
-API tests use `pg-mem`, a PostgreSQL-compatible in-memory test database. Before calling the production setup verified, run the same API checks against the actual Supabase project and call `GET /api/health` on the public Vercel deployment. Those live checks require project credentials and a deployed URL.
+API tests use `pg-mem`, a PostgreSQL-compatible in-memory test database. Passing these tests does not by itself verify the live Neon database. Before calling the production setup verified, run the API checks against the actual Neon project and call `GET /api/health` on the public Vercel deployment. Those live checks require the Neon connection string and a deployed URL.
