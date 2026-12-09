@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="emergency_access"
+        android:enabled="true"
+        android:icon="@drawable/ic_sos_access"
+        android:shortcutShortLabel="@string/sos_shortcut_short"
+        android:shortcutLongLabel="@string/sos_shortcut_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.zertech.raksha"
+            android:targetClass="com.zertech.raksha.MainActivity">
+            <extra android:name="com.zertech.raksha.START_SOS" android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -63,8 +63,12 @@
         filter: brightness(0.65) invert(1) contrast(3) hue-rotate(200deg) saturate(0.28) brightness(0.72) !important;
       }
       #leaflet-map {
-        min-height: 480px;
+        height: 100%;
+        min-height: 0;
         background-color: #0b1322 !important;
+      }
+      .map-viewport-shell {
+        height: 520px;
       }
       .leaflet-container {
         background-color: #0b1322 !important;
@@ -96,35 +100,323 @@
       ::-webkit-scrollbar-thumb:hover {
         background: #334155;
       }
+
+      html,
+      body {
+        width: 100%;
+      }
+
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+
+      @media (max-width: 767px) {
+        .raksha-header {
+          display: grid;
+          grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+          grid-template-areas: "logo brand sos" "city city account";
+          align-items: center;
+          gap: 0.5rem;
+          padding: calc(0.5rem + env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.75rem, env(safe-area-inset-left, 0px));
+        }
+
+        .raksha-header-brand {
+          display: contents;
+        }
+
+        .raksha-header-brand > div:first-child {
+          grid-area: logo;
+          width: 2.5rem;
+          height: 2.5rem;
+        }
+
+        .raksha-header-brand > div:last-child {
+          display: contents;
+        }
+
+        .raksha-header-brand > div:last-child > div:first-child {
+          display: contents;
+        }
+
+        #header-brand-title {
+          grid-area: brand;
+          min-width: 0;
+          white-space: nowrap;
+        }
+
+        #header-city-controls {
+          grid-area: city;
+          display: flex;
+          justify-content: flex-start;
+          min-width: 0;
+          margin: 0;
+          padding-top: 0.125rem;
+        }
+
+        #header-city-controls .city-btn {
+          min-height: 40px;
+          padding: 0.4rem 0.75rem;
+          font-size: 0.75rem;
+        }
+
+        #header-city-label {
+          display: none;
+        }
+
+        .raksha-header #header-sos-button {
+          grid-area: sos;
+          display: flex;
+          min-height: 44px;
+          gap: 0.375rem;
+          padding: 0.5rem 0.75rem;
+          font-size: 0.75rem;
+        }
+
+        #account-button {
+          max-width: 5rem;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          padding-inline: 0.5rem;
+        }
+
+        #screen-home .home-sos-trigger {
+          display: none;
+        }
+
+        #account-button {
+          grid-area: account;
+          min-height: 44px;
+          margin-left: 0;
+          white-space: nowrap;
+        }
+
+        #app-main {
+          min-width: 0;
+          padding: 1.75rem 0.75rem calc(56px + env(safe-area-inset-bottom, 0px) + 6rem);
+        }
+
+        .app-main > section,
+        .screen-view > * {
+          min-width: 0;
+          max-width: 100%;
+        }
+
+        .screen-view h2,
+        .screen-view h3 {
+          overflow-wrap: anywhere;
+        }
+
+        .mobile-bottom-navigation {
+          display: grid;
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          min-height: calc(56px + env(safe-area-inset-bottom, 0px));
+          padding: 4px 0.375rem calc(4px + env(safe-area-inset-bottom, 0px));
+          padding-left: max(0.375rem, env(safe-area-inset-left, 0px));
+          padding-right: max(0.375rem, env(safe-area-inset-right, 0px));
+        }
+
+        #mobile-bottom-navigation {
+          display: grid;
+        }
+
+        .mobile-nav-btn {
+          width: 100%;
+          min-width: 0;
+          min-height: 48px;
+          justify-content: center;
+          gap: 1px;
+          line-height: 1.1;
+          white-space: nowrap;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        #mobile-bottom-navigation .mobile-nav-btn {
+          min-width: 0;
+          min-height: 48px;
+          width: 100%;
+        }
+
+        .map-viewport-shell {
+          height: clamp(220px, min(43dvh, calc(100dvh - 440px)), 460px);
+        }
+
+        #screen-map:not(.hidden) {
+          display: flex;
+          flex-direction: column;
+          gap: 1rem;
+        }
+
+        #map-title-row,
+        #map-content-grid {
+          display: contents;
+        }
+
+        #map-title-content {
+          order: 0;
+        }
+
+        #map-city-area-controls {
+          order: 1;
+        }
+
+        #map-city-area-controls > div:last-child {
+          flex: 1 1 100%;
+          min-width: 0;
+        }
+
+        #area-select {
+          flex: 1 1 0;
+          width: 0;
+          min-width: 0;
+          max-width: 100%;
+        }
+
+        #map-viewport-shell {
+          order: 2;
+        }
+
+        #map-controls-group {
+          order: 3;
+        }
+
+        #map-location-status {
+          order: 3;
+          margin-top: -0.75rem;
+        }
+
+        #map-tile-status {
+          order: 3;
+          margin-top: -0.75rem;
+        }
+
+        #map-detail-panel {
+          order: 4;
+        }
+
+        #map-detail-panel {
+          padding: 1rem;
+        }
+
+        #contacts-list > div:not([data-empty-state]) {
+          align-items: flex-start;
+          gap: 0.75rem;
+          padding: 0.875rem;
+        }
+
+        #contacts-list > div:not([data-empty-state]) > div:first-child {
+          min-width: 0;
+          flex: 1;
+        }
+
+        #contacts-list > div:not([data-empty-state]) > div:first-child > div:last-child {
+          min-width: 0;
+          overflow-wrap: anywhere;
+        }
+
+        #contacts-list > div:not([data-empty-state]) > div:last-child {
+          flex: 0 0 auto;
+          gap: 0.375rem;
+        }
+
+        #contacts-list a[aria-label="Call contact"],
+        #contacts-list button[aria-label="Delete contact"] {
+          display: inline-flex;
+          min-width: 44px;
+          min-height: 44px;
+          align-items: center;
+          justify-content: center;
+        }
+
+        #contacts-list button[aria-label="Delete contact"] {
+          opacity: 0.75;
+        }
+
+        #screen-advisor .chat-panel {
+          height: min(560px, calc(100dvh - 255px));
+          min-height: 320px;
+        }
+
+        #chat-input {
+          min-height: 48px;
+          scroll-margin-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        }
+
+        #sos-modal > div {
+          width: min(100%, 28rem);
+          padding: 1.25rem;
+        }
+
+        #map-basemap-controls {
+          width: 100%;
+          flex-wrap: nowrap;
+          justify-content: stretch;
+        }
+
+        #map-basemap-controls > span {
+          display: none;
+        }
+
+        #map-basemap-controls button {
+          flex: 1 1 0;
+          min-width: 0;
+          min-height: 44px;
+          justify-content: center;
+          padding-right: 0.25rem;
+          padding-left: 0.25rem;
+          font-size: 0.6rem;
+        }
+
+        #map-layer-controls button {
+          min-height: 40px;
+        }
+
+        .leaflet-control.raksha-location-control button {
+          width: 44px;
+          height: 44px;
+          border: 1px solid #334155;
+          border-radius: 12px;
+          color: #e2e8f0;
+          background: #0f172a;
+          font-size: 20px;
+          line-height: 42px;
+        }
+
+        #auth-overlay > div,
+        #sos-modal > div,
+        #contact-modal > div {
+          max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 2rem);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+      }
+
     </style>
   </head>
   <body class="bg-[#070c17] text-slate-100 min-h-screen flex flex-col antialiased selection:bg-rose-500 selection:text-white">
 
     <!-- TOP HEADER -->
-    <header class="sticky top-0 z-40 bg-[#0c1424]/90 backdrop-blur-md border-b border-slate-800/80 px-4 lg:px-8 py-3 flex items-center justify-between">
-      <div class="flex items-center space-x-3">
+    <header class="raksha-header sticky top-0 z-40 bg-[#0c1424]/90 backdrop-blur-md border-b border-slate-800/80 px-4 lg:px-8 py-3 flex items-center justify-between">
+      <div class="raksha-header-brand flex items-center space-x-3">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-950/40">
           <i data-lucide="shield-alert" class="w-5 h-5 text-white"></i>
         </div>
         <div>
           <div class="flex items-center space-x-2">
-            <span class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">RAKSHA</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Account protected
-            </span>
+            <span id="header-brand-title" class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">RAKSHA</span>
           </div>
           
           <!-- CITY SELECTION TOGGLE IN HEADER -->
-          <div class="flex items-center gap-2 mt-0.5">
+          <div id="header-city-controls" class="flex items-center gap-2 mt-0.5">
             <div class="flex items-center bg-[#131e36] p-0.5 rounded-lg border border-slate-700">
-              <button onclick="setCity('mysuru')" id="header-btn-mysuru" class="city-btn px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500 text-slate-950 transition">
+              <button onclick="setCity('mysuru')" id="header-btn-mysuru" aria-pressed="true" class="city-btn px-2 py-0.5 rounded text-[11px] font-bold bg-cyan-500 text-slate-950 transition">
                 Mysuru 🏰
               </button>
-              <button onclick="setCity('bengaluru')" id="header-btn-bengaluru" class="city-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white transition">
+              <button onclick="setCity('bengaluru')" id="header-btn-bengaluru" aria-pressed="false" class="city-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white transition">
                 Bengaluru 🏙️
               </button>
             </div>
-            <span id="header-city-label" class="text-[11px] text-slate-400 flex items-center gap-1">
+            <span id="header-city-label" class="raksha-header-city-label text-[11px] text-slate-400 flex items-center gap-1">
               <i data-lucide="map-pin" class="w-3 h-3 text-cyan-400"></i> Mysuru, Karnataka
             </span>
           </div>
@@ -156,9 +448,9 @@
       <button id="account-button" onclick="signOut()" class="text-[10px] md:text-xs text-slate-300 hover:text-white px-2 md:px-3 py-2 rounded-lg border border-slate-700">Sign in</button>
 
       <!-- QUICK SOS TOP BUTTON -->
-      <button onclick="triggerSosCountdown()" class="pulse-emergency bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-rose-900/40 transition active:scale-95">
+      <button id="header-sos-button" onclick="openEmergencyAccessScreen()" aria-label="Open emergency assistance" title="Open emergency assistance" class="raksha-header-sos pulse-emergency bg-rose-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-rose-900/40 transition active:scale-95">
         <i data-lucide="bell-ring" class="w-4 h-4"></i>
-        <span>SOS 112</span>
+        <span>SOS</span>
       </button>
     </header>
 
@@ -172,6 +464,7 @@
           <label class="block text-xs text-slate-300">Email<input id="login-email" type="email" required autocomplete="email" maxlength="254" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
           <label class="block text-xs text-slate-300">Password<input id="login-password" type="password" required autocomplete="current-password" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
           <button class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl py-3 text-sm">Sign in</button>
+          <button type="button" onclick="triggerSosCountdown('sign-in-screen')" class="w-full min-h-11 rounded-xl border border-rose-500/60 bg-rose-600/15 text-rose-100 font-bold text-sm">Start SOS countdown</button>
           <button type="button" onclick="showRegisterForm()" class="w-full text-xs text-cyan-300 hover:text-cyan-200">Create an account</button>
         </form>
         <form id="register-form" onsubmit="submitRegistration(event)" class="hidden space-y-3">
@@ -186,7 +479,7 @@
     </div>
 
     <!-- MAIN VIEW CONTAINER -->
-    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 pb-24 md:pb-8">
+    <main id="app-main" class="app-main flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 pb-24 md:pb-8">
 
       <!-- ================= SCREEN 1: HOME SCREEN ================= -->
       <section id="screen-home" class="screen-view space-y-6">
@@ -260,7 +553,7 @@
         <!-- BIG SOS EMERGENCY ACTION BAR -->
         <div class="bg-gradient-to-r from-rose-950/40 via-[#181122] to-[#12192a] border border-rose-900/50 rounded-2xl p-6 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
           <div class="flex items-center gap-4 text-center md:text-left">
-            <button onclick="triggerSosCountdown()" class="pulse-emergency w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-tr from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-black text-2xl tracking-wider shadow-2xl shadow-rose-900/80 flex items-center justify-center transition active:scale-95 shrink-0 border-4 border-rose-300/20">
+            <button onclick="triggerSosCountdown()" class="home-sos-trigger pulse-emergency w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-tr from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-black text-2xl tracking-wider shadow-2xl shadow-rose-900/80 flex items-center justify-center transition active:scale-95 shrink-0 border-4 border-rose-300/20">
               SOS
             </button>
             <div>
@@ -333,8 +626,8 @@
 
       <!-- ================= SCREEN 2: CRIME & SAFETY MAP ================= -->
       <section id="screen-map" class="screen-view hidden space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
+        <div id="map-title-row" class="flex flex-wrap items-center justify-between gap-3">
+          <div id="map-title-content">
             <h2 id="map-page-title" class="text-2xl font-extrabold text-white flex items-center gap-2">
               <i data-lucide="map" class="w-6 h-6 text-cyan-400"></i> Mysuru Safety & Crime Map
             </h2>
@@ -342,21 +635,10 @@
           </div>
           
           <!-- CITY & AREA SELECTOR CONTROLS -->
-          <div class="flex flex-wrap items-center gap-2">
-            <!-- CITY SELECTOR IN MAP -->
-            <div class="flex items-center bg-[#131e36] p-1 rounded-xl border border-slate-700 text-xs">
-              <span class="text-slate-400 font-semibold px-2">City:</span>
-              <button onclick="setCity('mysuru')" id="map-btn-mysuru" class="city-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 transition">
-                Mysuru 🏰
-              </button>
-              <button onclick="setCity('bengaluru')" id="map-btn-bengaluru" class="city-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">
-                Bengaluru 🏙️
-              </button>
-            </div>
-
-            <!-- AREA SELECTOR DROPDOWN -->
+          <div id="map-city-area-controls" class="flex flex-wrap items-center gap-2">
+            <!-- The area selector follows the global city selection in the header. -->
             <div class="flex items-center gap-1.5">
-              <label class="text-xs text-slate-400">Area:</label>
+              <label for="area-select" class="text-xs text-slate-400">Area:</label>
               <select id="area-select" onchange="jumpToSelectedArea(this.value)" class="bg-[#111b30] border border-slate-700 text-xs text-white rounded-xl px-3 py-2 outline-none focus:border-cyan-400">
                 <!-- Dynamically populated based on active city -->
               </select>
@@ -365,9 +647,9 @@
         </div>
 
         <!-- MAP CONTROLS: TILES & LAYERS (ZERO API KEY REQUIRED) -->
-        <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div id="map-controls-group" class="map-controls-group flex flex-wrap items-center justify-between gap-3 text-xs">
           <!-- LAYERS -->
-          <div class="flex flex-wrap items-center gap-2">
+          <div id="map-layer-controls" class="flex flex-wrap items-center gap-2">
             <span class="text-slate-400 font-semibold mr-1">Layers:</span>
             <button onclick="toggleLayer('clusters')" id="btn-layer-clusters" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-rose-500"></span> Crime Risk Zones
@@ -384,7 +666,7 @@
           </div>
 
           <!-- FREE BASEMAP SELECTOR (100% ZERO API KEY) -->
-          <div class="flex items-center gap-1 bg-[#10192e] p-1 rounded-xl border border-slate-800">
+          <div id="map-basemap-controls" class="flex items-center gap-1 bg-[#10192e] p-1 rounded-xl border border-slate-800">
             <span class="text-[11px] text-slate-400 font-semibold px-2">Basemap:</span>
             <button onclick="setMapTileStyle('dark')" id="btn-tile-dark" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-500 text-slate-950 transition border border-cyan-400">
               🌙 Tactical Dark
@@ -397,10 +679,12 @@
             </button>
           </div>
         </div>
+        <p id="map-location-status" class="text-xs text-slate-400" role="status" aria-live="polite">Location is off until you request it.</p>
+        <p id="map-tile-status" class="text-xs text-slate-400" role="status" aria-live="polite">Loading map tiles…</p>
 
         <!-- MAP CONTAINER & DETAILS SIDEBAR -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-2 h-[520px] rounded-2xl overflow-hidden border border-slate-800 shadow-2xl relative">
+        <div id="map-content-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div id="map-viewport-shell" class="map-viewport-shell lg:col-span-2 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl relative">
             <div id="leaflet-map" class="w-full h-full z-10"></div>
           </div>
 
@@ -619,10 +903,15 @@
       <!-- ================= SCREEN 5: EMERGENCY SOS & CONTACTS ================= -->
       <section id="screen-contacts" class="screen-view hidden space-y-6">
         <div>
-          <h2 class="text-2xl font-extrabold text-white flex items-center gap-2">
-            <i data-lucide="users" class="w-6 h-6 text-rose-500"></i> Emergency SOS & Guardians Hub
-          </h2>
-          <p class="text-xs text-slate-400">Manage designated emergency contacts and trigger instant distress broadcasts with GPS coordinates</p>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold text-white flex items-center gap-2">
+                <i data-lucide="users" class="w-6 h-6 text-rose-500"></i> Emergency SOS & Guardians Hub
+              </h2>
+              <p class="text-xs text-slate-400">Manage trusted contacts and prepare an emergency dialler action. RAKSHA does not send SMS.</p>
+            </div>
+            <button type="button" onclick="openEmergencySettings()" class="min-h-11 px-4 rounded-xl border border-cyan-500/40 bg-cyan-500/10 text-cyan-100 font-semibold text-sm">Emergency Settings</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -632,7 +921,7 @@
             <div class="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
                 <h3 class="text-lg font-bold text-white">Designated Emergency Contacts</h3>
-                <span class="text-xs text-slate-400">Synced to your private account</span>
+              <span class="text-xs text-slate-400">Saved to your account when online</span>
               </div>
               <button onclick="showAddContactModal()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition">
                 <i data-lucide="user-plus" class="w-4 h-4"></i> Add Contact
@@ -643,6 +932,18 @@
             <p id="contacts-status" role="status" class="text-xs text-amber-300"></p>
             <div id="contacts-list" class="space-y-3">
               <!-- Dynamically populated via JS -->
+            </div>
+
+            <div class="rounded-xl border border-slate-700/70 bg-[#111b30] p-4" aria-labelledby="emergency-readiness-title">
+              <h4 id="emergency-readiness-title" class="text-sm font-bold text-white mb-3">Emergency readiness</h4>
+              <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                <div><dt class="text-slate-400">Saved contacts</dt><dd id="emergency-contact-readiness" class="text-amber-300 mt-0.5" aria-live="polite">Sign in to check</dd></div>
+                <div><dt class="text-slate-400">Location permission</dt><dd id="emergency-location-permission" class="text-slate-200 mt-0.5" aria-live="polite">Not requested</dd></div>
+                <div><dt class="text-slate-400">Live location</dt><dd id="emergency-location-availability" class="text-slate-200 mt-0.5" aria-live="polite">Unavailable until requested on the map</dd></div>
+                <div><dt class="text-slate-400">Alert preparation</dt><dd id="emergency-alert-readiness" class="text-slate-200 mt-0.5" aria-live="polite">Not prepared</dd></div>
+                <div><dt class="text-slate-400">Phone dialler</dt><dd id="emergency-dialler-readiness" class="text-slate-200 mt-0.5" aria-live="polite">Not opened</dd></div>
+                <div><dt class="text-slate-400">SMS delivery</dt><dd id="emergency-sms-readiness" class="text-slate-200 mt-0.5">Not sent by RAKSHA</dd></div>
+              </dl>
             </div>
 
             <!-- PRE-FORMATTED SOS MESSAGE PREVIEW -->
@@ -711,6 +1012,50 @@
         </div>
       </section>
 
+      <section id="screen-emergency-settings" class="screen-view hidden space-y-5">
+        <div class="flex items-start gap-3">
+          <button type="button" onclick="closeEmergencySettings()" aria-label="Back to emergency contacts" class="min-h-11 min-w-11 rounded-xl border border-slate-700 bg-slate-800 text-white">←</button>
+          <div>
+            <h2 class="text-2xl font-extrabold text-white">Emergency Settings</h2>
+            <p class="text-xs text-slate-400 mt-1">Configure native Android emergency access. Sensors and overlays remain off until you enable them here.</p>
+          </div>
+        </div>
+        <p id="emergency-settings-status" role="status" aria-live="polite" class="rounded-xl border border-slate-700 bg-[#0f172a] p-3 text-sm text-cyan-100">Checking Android capabilities…</p>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 space-y-4">
+            <h3 class="font-bold text-white">Shake SOS</h3>
+            <label class="flex items-center justify-between gap-3 text-sm text-slate-200"><span>Enable shake detection</span><input id="shake-sos-toggle" type="checkbox" class="h-5 w-5 accent-rose-500" /></label>
+            <label class="block text-sm text-slate-200" for="shake-sensitivity">Sensitivity
+              <select id="shake-sensitivity" class="mt-2 w-full rounded-lg border border-slate-700 bg-[#080d1a] p-3 text-white">
+                <option value="1">Low</option><option value="2">Medium</option><option value="3">High (default)</option>
+              </select>
+            </label>
+            <p id="shake-sensor-status" class="text-xs text-slate-400">Accelerometer status not checked.</p>
+            <p class="text-xs text-amber-200">Android may stop or restrict background monitoring, especially after force-stop, reboot or battery optimization. A persistent notification is shown while enabled. Shake sensitivity has not been tuned on your device yet.</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 space-y-4">
+            <h3 class="font-bold text-white">Floating SOS</h3>
+            <label class="flex items-center justify-between gap-3 text-sm text-slate-200"><span>Enable floating SOS button</span><input id="floating-sos-toggle" type="checkbox" class="h-5 w-5 accent-rose-500" /></label>
+            <p id="overlay-permission-status" class="text-xs text-slate-400">Display-over-other-apps permission not checked.</p>
+            <button type="button" onclick="requestEmergencyOverlayPermission()" class="min-h-11 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 text-sm font-semibold text-white">Open overlay permission settings</button>
+            <p class="text-xs text-slate-400">Android requires you to grant this special permission in system Settings. The bubble can be dragged and can be disabled here.</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 space-y-4">
+            <h3 class="font-bold text-white">Home-screen SOS shortcut</h3>
+            <p id="shortcut-status" class="text-xs text-slate-300">Shortcut status not checked.</p>
+            <button type="button" onclick="pinEmergencyShortcut()" class="min-h-11 w-full rounded-xl bg-rose-600 px-4 text-sm font-bold text-white">Add SOS to Home Screen</button>
+            <p class="text-xs text-slate-400">Your launcher displays its own confirmation. RAKSHA reports success only after Android confirms that the shortcut was pinned.</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-[#0f172a] p-5 space-y-4">
+            <h3 class="font-bold text-white">Alarm and contacts</h3>
+            <label class="flex items-center justify-between gap-3 text-sm text-slate-200"><span>Play alarm during countdown</span><input id="sos-alarm-toggle" type="checkbox" checked class="h-5 w-5 accent-rose-500" /></label>
+            <p class="text-xs text-slate-400">Uses Android's alarm audio stream and audio focus. RAKSHA does not change system volume or override silent mode.</p>
+            <p id="settings-contact-status" class="text-xs text-slate-300">Emergency contacts are managed in SOS Contacts.</p>
+          </div>
+        </div>
+        <button type="button" onclick="saveEmergencySettings()" class="min-h-12 w-full rounded-xl bg-cyan-500 px-4 font-bold text-slate-950">Save emergency settings</button>
+      </section>
+
       <!-- ================= SCREEN 6: RAKSHAK AI ADVISOR ================= -->
       <section id="screen-advisor" class="screen-view hidden space-y-6">
         <div>
@@ -720,7 +1065,7 @@
           <p class="text-xs text-slate-400">Specialized AI assistant for Mysuru & Bengaluru commuter safety, nighttime route guidance & fraud verification</p>
         </div>
 
-        <div class="bg-[#0f172a] border border-slate-800 rounded-2xl h-[560px] flex flex-col shadow-2xl overflow-hidden">
+        <div class="chat-panel bg-[#0f172a] border border-slate-800 rounded-2xl h-[560px] flex flex-col shadow-2xl overflow-hidden">
           
           <!-- CHAT LOG -->
           <div id="chat-messages" class="flex-1 p-5 overflow-y-auto space-y-4">
@@ -729,10 +1074,12 @@
               <div class="w-8 h-8 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-400 flex items-center justify-center shrink-0">
                 <i data-lucide="bot" class="w-4 h-4"></i>
               </div>
-              <div class="bg-[#162238] border border-slate-800 rounded-2xl rounded-tl-sm p-4 text-xs text-slate-200 max-w-xl leading-relaxed space-y-2">
-                <p class="font-semibold text-white">Namaskara! I am Rakshak AI, your personal safety companion in Mysuru and Bengaluru.</p>
-                <p>I can help you with:</p>
-                <ul class="list-disc list-inside space-y-1 text-slate-300">
+              <div id="chat-welcome" class="bg-[#162238] border border-slate-800 rounded-2xl rounded-tl-sm p-3 text-xs text-slate-200 max-w-xl leading-relaxed space-y-2">
+                <div class="flex items-start justify-between gap-3">
+                  <p class="font-semibold text-white">Namaskara! I can help with safer travel, scam checks and Karnataka helplines.</p>
+                  <button id="chat-welcome-toggle" type="button" aria-expanded="false" onclick="toggleChatWelcome()" class="shrink-0 min-h-11 px-3 rounded-lg border border-slate-600 text-cyan-200 text-[11px] font-semibold">More</button>
+                </div>
+                <ul id="chat-welcome-details" class="hidden list-disc list-inside space-y-1 text-slate-300">
                   <li>Safe late-night travel routes across Mysuru and Bengaluru (Majestic, Koramangala, Indiranagar, ORR, Chamundi Hill)</li>
                   <li>Analyzing suspicious SMS, fake BESCOM/CESC electricity cutoff threats, and phishing APKs</li>
                   <li>Connecting you with verified Karnataka emergency resources (112, 108, 1091, 1930)</li>
@@ -758,9 +1105,11 @@
             </button>
           </div>
 
+          <p id="chat-status" class="px-4 text-xs text-cyan-200" role="status" aria-live="polite"></p>
+
           <!-- CHAT INPUT BAR -->
           <div class="p-4 bg-[#0c1424] border-t border-slate-800 flex items-center gap-3">
-            <input id="chat-input" onkeydown="if(event.key === 'Enter') sendChatMessage()" type="text" placeholder="Ask about safety in Mysuru or Bengaluru, emergency advice, or scam verification..." class="flex-1 bg-[#162238] border border-slate-700 text-xs text-white rounded-xl px-4 py-3 outline-none focus:border-purple-400 placeholder-slate-500" />
+            <input id="chat-input" onfocus="setTimeout(() => this.scrollIntoView({block:'nearest'}), 250)" onkeydown="if(event.key === 'Enter') sendChatMessage()" type="text" placeholder="Ask about safety in Mysuru or Bengaluru, emergency advice, or scam verification..." class="flex-1 bg-[#162238] border border-slate-700 text-xs text-white rounded-xl px-4 py-3 outline-none focus:border-purple-400 placeholder-slate-500" />
             <button onclick="sendChatMessage()" class="bg-purple-600 hover:bg-purple-500 text-white font-bold p-3 rounded-xl transition active:scale-95 shadow-lg shadow-purple-950/40">
               <i data-lucide="send" class="w-4 h-4"></i>
             </button>
@@ -771,7 +1120,7 @@
     </main>
 
     <!-- MOBILE BOTTOM NAVIGATION BAR -->
-    <div class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0c1424]/95 backdrop-blur-md border-t border-slate-800 px-3 py-2 flex items-center justify-around">
+    <div id="mobile-bottom-navigation" class="mobile-bottom-navigation md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0c1424]/95 backdrop-blur-md border-t border-slate-800 px-3 py-2 flex items-center justify-around">
       <button onclick="switchTab('home')" class="mobile-nav-btn active flex flex-col items-center text-[10px] text-cyan-400 font-bold" data-tab="home">
         <i data-lucide="home" class="w-5 h-5 mb-0.5"></i> Home
       </button>
@@ -792,23 +1141,21 @@
       </button>
     </div>
 
-    <!-- SOS COUNTDOWN MODAL OVERLAY -->
-    <div id="sos-modal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <!-- One shared countdown experience for every SOS activation source. -->
+    <div id="sos-modal" class="fixed inset-0 z-[70] bg-black/90 backdrop-blur-sm hidden flex items-center justify-center p-4">
       <div class="bg-gradient-to-b from-[#1c0d18] to-[#0f172a] border border-rose-500/50 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl relative">
         <div class="w-24 h-24 mx-auto rounded-full bg-rose-600/20 border-2 border-rose-500 flex items-center justify-center mb-4 pulse-emergency">
           <span id="sos-counter" class="text-5xl font-black text-rose-500">5</span>
         </div>
-        <h3 class="text-2xl font-black text-white mb-1">EMERGENCY SOS TRIGGERED</h3>
+        <h3 class="text-2xl font-black text-white mb-1">SOS ACTIVATING</h3>
         <p id="sos-modal-desc" class="text-xs text-rose-200/80 mb-6">
-          The countdown records an alert event. It does not send SMS or contact emergency services. You can cancel or open the phone dialer.
+          A five-second countdown is active. Cancel at any time. At zero, Android opens the 112 dialler; RAKSHA will not place the call or send a message.
         </p>
         <div class="flex gap-3">
           <button onclick="cancelSosCountdown()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-xs border border-slate-700 transition">
             CANCEL SOS
           </button>
-          <a href="tel:112" onclick="executeSosImmediate(event)" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-xl text-xs shadow-lg shadow-rose-900/60 transition">
-            CALL 112 NOW
-          </a>
+          <button id="sos-open-dialler-button" type="button" onclick="retrySosDialler()" disabled class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-xl text-xs shadow-lg shadow-rose-900/60 transition opacity-50">RETRY PHONE DIALLER</button>
         </div>
       </div>
     </div>
@@ -3032,10 +3379,14 @@
         // 1. Update Header Buttons
         document.querySelectorAll('.city-btn').forEach(b => {
           b.className = "city-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition";
+          b.setAttribute('aria-pressed', 'false');
         });
         const headerBtn = document.getElementById(`header-btn-${cityKey}`);
         const mapBtn = document.getElementById(`map-btn-${cityKey}`);
-        if (headerBtn) headerBtn.className = "city-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 transition";
+        if (headerBtn) {
+          headerBtn.className = "city-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 transition";
+          headerBtn.setAttribute('aria-pressed', 'true');
+        }
         if (mapBtn) mapBtn.className = "city-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 transition";
 
         // 2. Update Header City Label
@@ -3456,9 +3807,18 @@
 
       // ================= TAB NAVIGATION =================
       function switchTab(tabId) {
+        window.scrollTo(0, 0);
         document.querySelectorAll('.screen-view').forEach(el => el.classList.add('hidden'));
         document.querySelectorAll('.nav-btn').forEach(btn => {
           btn.className = "nav-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition flex items-center gap-1.5";
+        });
+        document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === tabId;
+          btn.classList.toggle('active', isActive);
+          btn.classList.toggle('text-cyan-400', isActive);
+          btn.classList.toggle('font-bold', isActive);
+          btn.classList.toggle('text-slate-400', !isActive);
+          btn.classList.toggle('font-medium', !isActive);
         });
 
         const targetScreen = document.getElementById(`screen-${tabId}`);
@@ -3494,8 +3854,46 @@
         police: [],
         hospitals: [],
         areas: [],
-        routeLines: []
+        routeLines: [],
+        location: []
       };
+      let lastKnownLocation = null;
+
+      function updateLocationReadiness(permission, availability) {
+        const permissionStatus = document.getElementById('emergency-location-permission');
+        const availabilityStatus = document.getElementById('emergency-location-availability');
+        if (permissionStatus && permission) permissionStatus.textContent = permission;
+        if (availabilityStatus && availability) availabilityStatus.textContent = availability;
+      }
+
+      function locateOnMap() {
+        const status = document.getElementById('map-location-status');
+        if (!navigator.geolocation) {
+          if (status) status.textContent = 'Location is not available in this browser.';
+          updateLocationReadiness('Unavailable', 'Location is not supported on this device');
+          return;
+        }
+        if (status) status.textContent = 'Requesting approximate location…';
+        updateLocationReadiness('Requesting permission…', 'Waiting for a location fix');
+        navigator.geolocation.getCurrentPosition(position => {
+          const { latitude, longitude, accuracy } = position.coords;
+          lastKnownLocation = { latitude, longitude, accuracy };
+          if (map) {
+            mapLayers.location.forEach(layer => map.removeLayer(layer));
+            const marker = L.circleMarker([latitude, longitude], { radius: 8, color: '#22d3ee', fillColor: '#06b6d4', fillOpacity: 0.9, weight: 3 }).addTo(map);
+            marker.bindPopup('Your current location (approximate). Not shared by RAKSHA.');
+            const accuracyCircle = L.circle([latitude, longitude], { radius: Math.max(accuracy || 0, 25), color: '#22d3ee', fillOpacity: 0.08, weight: 1 }).addTo(map);
+            mapLayers.location = [marker, accuracyCircle];
+            map.setView([latitude, longitude], Math.max(map.getZoom(), 15));
+          }
+          if (status) status.textContent = `Approximate location available (±${Math.round(accuracy)} m); not shared.`;
+          updateLocationReadiness('Granted while using the app', `Available (approximate, ±${Math.round(accuracy)} m); not shared`);
+        }, error => {
+          const reason = error.code === 1 ? 'Permission denied' : error.code === 2 ? 'Location unavailable' : 'Location request timed out';
+          if (status) status.textContent = `${reason}. You can try again from this map.`;
+          updateLocationReadiness(error.code === 1 ? 'Denied' : 'Request failed', reason);
+        }, { enableHighAccuracy: false, maximumAge: 30000, timeout: 12000 });
+      }
 
       // 100% Free Public GIS Tile Providers with Zero API Key Dependency
       const FREE_TILE_PROVIDERS = {
@@ -3550,6 +3948,12 @@
           subdomains: provider.subdomains,
           attribution: provider.attribution
         }).addTo(map);
+        const tileStatus = document.getElementById('map-tile-status');
+        if (tileStatus) {
+          tileStatus.textContent = `Loading ${provider.name} map tiles…`;
+          activeTileLayer.once('load', () => { tileStatus.textContent = `${provider.name} map is ready.`; });
+          activeTileLayer.once('tileerror', () => { tileStatus.textContent = 'Some map tiles could not load. Check your connection or choose another basemap.'; });
+        }
 
         // Update button visual styles
         ['dark', 'osm', 'satellite'].forEach(k => {
@@ -3583,6 +3987,20 @@
           attributionControl: true
         }).setView(config.center, config.zoom);
 
+        const locationControl = L.control({ position: 'topright' });
+        locationControl.onAdd = () => {
+          const wrapper = L.DomUtil.create('div', 'leaflet-control raksha-location-control');
+          const button = L.DomUtil.create('button', '', wrapper);
+          button.type = 'button';
+          button.title = 'Show my current location';
+          button.setAttribute('aria-label', 'Show my current location');
+          button.innerHTML = '⌖';
+          L.DomEvent.disableClickPropagation(wrapper);
+          L.DomEvent.on(button, 'click', locateOnMap);
+          return wrapper;
+        };
+        locationControl.addTo(map);
+
         // Apply dark mode filter class & initialize OpenStreetMap (zero API key)
         mapContainer.classList.add('map-dark-tiles');
         setMapTileStyle('dark');
@@ -3602,7 +4020,15 @@
         Object.values(mapLayers).forEach(arr => {
           arr.forEach(item => map.removeLayer(item));
         });
-        mapLayers = { clusters: [], police: [], hospitals: [], areas: [], routeLines: [] };
+        mapLayers = { clusters: [], police: [], hospitals: [], areas: [], routeLines: [], location: [] };
+
+        if (lastKnownLocation) {
+          const { latitude, longitude, accuracy } = lastKnownLocation;
+          const locationMarker = L.circleMarker([latitude, longitude], { radius: 8, color: '#22d3ee', fillColor: '#06b6d4', fillOpacity: 0.9, weight: 3 }).addTo(map);
+          locationMarker.bindPopup('Your current location (approximate). Not shared by RAKSHA.');
+          const accuracyCircle = L.circle([latitude, longitude], { radius: Math.max(accuracy || 0, 25), color: '#22d3ee', fillOpacity: 0.08, weight: 1 }).addTo(map);
+          mapLayers.location = [locationMarker, accuracyCircle];
+        }
 
         map.flyTo(config.center, config.zoom, { duration: 1.2 });
 
@@ -4291,27 +4717,32 @@
         recEl.innerText = recommendation;
       }
 
-      // ================= EMERGENCY CONTACTS (LOCAL STORAGE) =================
+      // ================= EMERGENCY CONTACTS =================
       async function loadContacts() {
         const status = document.getElementById('contacts-status');
         status.textContent = 'Loading contacts…';
         try {
           const result = await apiRequest('/api/contacts');
           renderContacts(result.contacts);
+          const readiness = document.getElementById('emergency-contact-readiness');
+          if (readiness) readiness.textContent = result.contacts.length ? `${result.contacts.length} saved` : 'None saved';
           status.textContent = '';
         } catch (error) {
-          status.textContent = error.message;
-          renderContacts([]);
+          status.textContent = 'Unable to load contacts. Check your connection and try again.';
+          const readiness = document.getElementById('emergency-contact-readiness');
+          if (readiness) readiness.textContent = 'Could not verify';
+          renderContacts([], { unavailable: true });
         }
       }
 
-      function renderContacts(contacts) {
+      function renderContacts(contacts, options = {}) {
         const list = document.getElementById('contacts-list');
         if (!contacts.length) {
           list.textContent = '';
           const empty = document.createElement('div');
+          empty.dataset.emptyState = 'true';
           empty.className = 'p-6 text-center text-slate-400 text-xs';
-          empty.textContent = 'No emergency contacts saved yet. Add your trusted guardians.';
+          empty.textContent = options.unavailable ? 'Contacts are temporarily unavailable. Your saved contacts have not been changed.' : 'No emergency contacts saved yet. Add your trusted guardians.';
           list.appendChild(empty);
           return;
         }
@@ -4383,6 +4814,11 @@
       let sirenOsc = null;
 
       function playSiren() {
+        const native = window.Capacitor?.Plugins?.RakshaEmergency;
+        if (native) {
+          native.startAlarm().catch(() => {});
+          return;
+        }
         try {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           sirenOsc = audioCtx.createOscillator();
@@ -4400,6 +4836,8 @@
       }
 
       function stopSiren() {
+        const native = window.Capacitor?.Plugins?.RakshaEmergency;
+        if (native) native.stopAlarm().catch(() => {});
         if (sirenOsc) {
           try { sirenOsc.stop(); sirenOsc.disconnect(); } catch (e) {}
           sirenOsc = null;
@@ -4412,83 +4850,259 @@
 
       let sosParentAlertId = null;
       let sosCompleting = false;
+      let sosState = 'IDLE';
+      let sosSession = 0;
+      let sosRecordPromise = Promise.resolve(null);
 
-      async function triggerSosCountdown() {
-        if (!authToken) { document.getElementById('auth-overlay').classList.remove('hidden'); return; }
-        if (sosTimer) clearInterval(sosTimer);
-        sosParentAlertId = null;
+      function openEmergencyAccessScreen() {
+        triggerSosCountdown('header');
+      }
+
+      async function triggerSosCountdown(source = 'in-app') {
+        if (sosState === 'COUNTDOWN_ACTIVE' || sosState === 'DIALER_REQUESTED') return;
+        sosState = 'COUNTDOWN_ACTIVE';
+        sosSession += 1;
+        const currentSession = sosSession;
         sosCompleting = false;
-        try {
-          const result = await apiRequest('/api/alerts', { method: 'POST', body: JSON.stringify({
-            alert_type: 'SOS', status: 'COUNTDOWN_STARTED', message: 'SOS countdown started by user.'
-          }) });
-          sosParentAlertId = result.alert.id;
-          loadAlertHistory();
-        } catch (error) {
-          document.getElementById('sos-payload-preview').textContent = 'Alert history is unavailable. The countdown can continue, but this event may not be saved.';
-        }
+        sosParentAlertId = null;
         sosCount = 5;
         document.getElementById('sos-counter').innerText = String(sosCount);
         document.getElementById('sos-modal').classList.remove('hidden');
-        document.getElementById('sos-modal-desc').textContent = 'This countdown records an alert event only. It does not send SMS or contact emergency services. Cancel or continue to the phone dialer.';
+        document.getElementById('sos-open-dialler-button').disabled = true;
+        document.getElementById('sos-open-dialler-button').classList.add('opacity-50');
+        const alertReadiness = document.getElementById('emergency-alert-readiness');
+        if (alertReadiness) alertReadiness.textContent = 'Countdown running; cancellation available';
+        document.getElementById('sos-modal-desc').textContent = 'A five-second countdown is active. Cancel at any time. At zero, Android opens the 112 dialler; RAKSHA will not place the call or send a message.';
         playSiren();
+        if (authToken) {
+          sosRecordPromise = apiRequest('/api/alerts', { method: 'POST', body: JSON.stringify({
+            alert_type: 'SOS', status: 'COUNTDOWN_STARTED', message: 'SOS countdown started by user.'
+          }) }).then(async result => {
+            const id = result.alert.id;
+            if (currentSession !== sosSession || sosState === 'CANCELLED') {
+              await apiRequest('/api/alerts/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: '{}' }).catch(() => {});
+              return null;
+            }
+            sosParentAlertId = id;
+            loadAlertHistory();
+            return id;
+          }).catch(() => {
+            const status = document.getElementById('sos-payload-preview');
+            if (status) status.textContent = 'Alert history is unavailable. The countdown continues; no call or message is sent by RAKSHA.';
+            return null;
+          });
+        } else {
+          sosRecordPromise = Promise.resolve(null);
+        }
         sosTimer = setInterval(() => {
           sosCount--;
           if (sosCount <= 0) {
             clearInterval(sosTimer);
             sosTimer = null;
+            document.getElementById('sos-counter').innerText = '0';
             executeSosImmediate();
           } else {
             document.getElementById('sos-counter').innerText = String(sosCount);
           }
         }, 1000);
+        return source;
       }
 
       async function cancelSosCountdown() {
+        if (sosState !== 'COUNTDOWN_ACTIVE') return;
+        sosState = 'CANCELLED';
+        const cancelSession = ++sosSession;
         if (sosTimer) clearInterval(sosTimer);
         sosTimer = null;
         stopSiren();
         document.getElementById('sos-modal').classList.add('hidden');
+        const alertReadiness = document.getElementById('emergency-alert-readiness');
+        if (alertReadiness) alertReadiness.textContent = 'Cancelled; no call or message sent';
         const status = document.getElementById('sos-payload-preview');
-        if (sosParentAlertId) {
+        const button = document.getElementById('sos-open-dialler-button');
+        if (button) {
+          button.disabled = true;
+          button.classList.add('opacity-50');
+        }
+        await Promise.race([sosRecordPromise, new Promise(resolve => setTimeout(resolve, 1200))]);
+        const parentAlertId = sosParentAlertId;
+        if (parentAlertId) {
           try {
-            await apiRequest('/api/alerts/' + encodeURIComponent(sosParentAlertId) + '/cancel', { method: 'POST', body: '{}' });
+            await apiRequest('/api/alerts/' + encodeURIComponent(parentAlertId) + '/cancel', { method: 'POST', body: '{}' });
             status.textContent = 'Countdown cancelled and recorded. No message was sent.';
           } catch (error) { status.textContent = 'Countdown cancelled locally, but recording failed: ' + error.message; }
           await loadAlertHistory();
         } else {
           status.textContent = 'Countdown cancelled locally. Alert history could not be saved.';
         }
-        sosParentAlertId = null;
+        if (cancelSession === sosSession) sosParentAlertId = null;
       }
 
       async function executeSosImmediate(event) {
         if (event) event.preventDefault();
-        if (sosCompleting) return;
+        if (sosState !== 'COUNTDOWN_ACTIVE' || sosCount > 0 || sosCompleting) return;
         sosCompleting = true;
+        sosState = 'DIALER_REQUESTED';
         if (sosTimer) clearInterval(sosTimer);
         sosTimer = null;
         stopSiren();
-        document.getElementById('sos-modal').classList.add('hidden');
+        document.getElementById('sos-modal-desc').textContent = 'Countdown complete. Opening the Android 112 dialler. You must place the call there.';
+        document.getElementById('sos-open-dialler-button').disabled = false;
+        document.getElementById('sos-open-dialler-button').classList.remove('opacity-50');
+        const diallerReadiness = document.getElementById('emergency-dialler-readiness');
+        if (diallerReadiness) diallerReadiness.textContent = 'Opening the phone dialler; completion cannot be verified here';
+        const alertReadiness = document.getElementById('emergency-alert-readiness');
+        if (alertReadiness) alertReadiness.textContent = 'Preparation recorded if the API confirms it';
         const status = document.getElementById('sos-payload-preview');
-        let recordState = 'The alert event could not be saved.';
+        let recordState = authToken ? 'The alert event could not be saved.' : 'Sign in to save this emergency event in alert history.';
         if (sosParentAlertId) {
-          try {
-            const preparedRequest = apiRequest('/api/alerts', { method: 'POST', body: JSON.stringify({
+          apiRequest('/api/alerts', { method: 'POST', body: JSON.stringify({
               alert_type: 'SOS', status: 'PREPARED', parent_alert_id: Number(sosParentAlertId),
               message: 'Phone dialer action offered; user must complete the call. No SMS sent.'
-            }) });
-            const saved = await Promise.race([preparedRequest, new Promise(resolve => setTimeout(() => resolve(null), 900))]);
-            if (saved) recordState = 'The alert preparation was recorded.';
-          } catch (error) { recordState = 'The alert preparation could not be recorded.'; }
+            }) }).then(() => { recordState = 'The alert preparation was recorded.'; loadAlertHistory(); })
+              .catch(() => { recordState = 'The alert preparation could not be recorded.'; });
           loadAlertHistory();
         }
-        status.textContent = recordState + ' The phone dialer is opening; complete the call there. No SMS was sent and no emergency service was notified by RAKSHA.';
-        alert(recordState + ' The phone dialer will open. Complete the call there. RAKSHA did not send an SMS or notify emergency services.');
+        status.textContent = recordState + ' The phone dialler is opening; complete the call there. No SMS was sent.';
+        if (alertReadiness) alertReadiness.textContent = recordState;
+        await launchEmergencyDialler();
         sosParentAlertId = null;
         sosCompleting = false;
-        window.location.href = 'tel:112';
       }
+
+      async function launchEmergencyDialler() {
+        const native = window.Capacitor?.Plugins?.RakshaEmergency;
+        try {
+          if (native) await native.openDialer();
+          else window.location.href = 'tel:112';
+          const readiness = document.getElementById('emergency-dialler-readiness');
+          if (readiness) readiness.textContent = 'Dialler open requested; place the call in your phone app';
+        } catch (error) {
+          document.getElementById('sos-modal-desc').textContent = 'Android could not open the dialler. Use Retry Phone Dialler or call 112 manually.';
+          const readiness = document.getElementById('emergency-dialler-readiness');
+          if (readiness) readiness.textContent = 'Dialler did not open; retry is available';
+        }
+      }
+
+      function retrySosDialler() {
+        if (sosState === 'DIALER_REQUESTED') launchEmergencyDialler();
+      }
+
+      function emergencyNativePlugin() {
+        return window.Capacitor?.Plugins?.RakshaEmergency || null;
+      }
+
+      function openEmergencySettings() {
+        switchTab('contacts');
+        document.getElementById('screen-contacts').classList.add('hidden');
+        document.getElementById('screen-emergency-settings').classList.remove('hidden');
+        refreshEmergencySettings();
+      }
+
+      function closeEmergencySettings() {
+        switchTab('contacts');
+      }
+
+      async function refreshEmergencySettings() {
+        const status = document.getElementById('emergency-settings-status');
+        const native = emergencyNativePlugin();
+        if (!native) {
+          status.textContent = 'Native Android controls are available in the installed RAKSHA app. Web-only preview cannot enable sensors, overlays or launcher shortcuts.';
+          document.getElementById('shake-sensor-status').textContent = 'Android accelerometer status is available in the app.';
+          document.getElementById('overlay-permission-status').textContent = 'Android overlay permission is available in the app.';
+          document.getElementById('shortcut-status').textContent = 'Launcher shortcut status is available in the app.';
+          return;
+        }
+        try {
+          const value = await native.getStatus();
+          document.getElementById('shake-sos-toggle').checked = value.shakeEnabled;
+          document.getElementById('floating-sos-toggle').checked = value.bubbleEnabled;
+          document.getElementById('sos-alarm-toggle').checked = value.alarmEnabled;
+          document.getElementById('shake-sensitivity').value = String(value.sensitivity || 3);
+          document.getElementById('shake-sensor-status').textContent = value.accelerometerAvailable
+            ? (value.shakeEnabled ? 'Accelerometer available; shake monitoring is enabled.' : 'Accelerometer available; monitoring is off.')
+            : 'This device does not report an accelerometer.';
+          document.getElementById('overlay-permission-status').textContent = value.overlayGranted
+            ? (value.bubbleEnabled ? 'Overlay permission granted; SOS bubble enabled.' : 'Overlay permission granted; bubble is off.')
+            : 'Display-over-other-apps permission is not granted.';
+          document.getElementById('shortcut-status').textContent = value.shortcutPinned
+            ? 'RAKSHA SOS shortcut is pinned to the home screen.'
+            : 'RAKSHA SOS shortcut has not been confirmed as pinned.';
+          status.textContent = value.backgroundMonitoring
+            ? 'Native emergency monitoring is enabled. Android displays a persistent notification while this service runs.'
+            : 'Native emergency monitoring is off. The in-app SOS button remains available.';
+          if (value.shakeEnabled && !value.accelerometerAvailable) status.textContent = 'Shake monitoring is enabled in settings, but this device reports no accelerometer.';
+          if (!value.notificationsAllowed && (value.shakeEnabled || value.bubbleEnabled)) status.textContent += ' Notification permission is off; check Android notification settings.';
+        } catch (error) {
+          status.textContent = 'Could not read Android emergency settings. Reopen this section or restart the app.';
+        }
+      }
+
+      async function saveEmergencySettings() {
+        const native = emergencyNativePlugin();
+        const status = document.getElementById('emergency-settings-status');
+        if (!native) {
+          status.textContent = 'Open Emergency Settings from the installed Android app to change native controls.';
+          return;
+        }
+        try {
+          const result = await native.setOptions({
+            shakeEnabled: document.getElementById('shake-sos-toggle').checked,
+            bubbleEnabled: document.getElementById('floating-sos-toggle').checked,
+            alarmEnabled: document.getElementById('sos-alarm-toggle').checked,
+            sensitivity: Number(document.getElementById('shake-sensitivity').value)
+          });
+          if (result.needsOverlayPermission) {
+            document.getElementById('floating-sos-toggle').checked = false;
+            status.textContent = 'Grant Display over other apps in Android Settings, return to RAKSHA, enable the bubble and save again.';
+            return;
+          }
+          if (result.needsNotificationPermission) {
+            status.textContent = 'Allow notifications in the Android prompt, return here, then save settings again to enable the foreground service.';
+            await native.requestNotificationPermission();
+            return;
+          }
+          if (result.accelerometerUnavailable) {
+            document.getElementById('shake-sos-toggle').checked = false;
+            status.textContent = 'This device has no available accelerometer. Shake SOS was not enabled.';
+            return;
+          }
+          await refreshEmergencySettings();
+          status.textContent = result.saved ? 'Emergency settings saved on this device.' : 'Emergency settings were not saved.';
+        } catch (error) {
+          status.textContent = 'Android could not save these settings. Check system permissions and try again.';
+        }
+      }
+
+      async function requestEmergencyOverlayPermission() {
+        const native = emergencyNativePlugin();
+        const status = document.getElementById('emergency-settings-status');
+        if (!native) { status.textContent = 'Overlay access is available only in the installed Android app.'; return; }
+        try {
+          const result = await native.openOverlaySettings();
+          status.textContent = result.granted ? 'Overlay permission is already granted.' : 'Enable Display over other apps in Android Settings, then return and save the bubble setting.';
+        } catch (error) { status.textContent = 'Android Settings could not be opened. Enable Display over other apps from system Settings.'; }
+      }
+
+      async function pinEmergencyShortcut() {
+        const native = emergencyNativePlugin();
+        const status = document.getElementById('shortcut-status');
+        if (!native) { status.textContent = 'Pinning is available only in the installed Android app.'; return; }
+        try {
+          const result = await native.pinSosShortcut();
+          if (!result.supported) status.textContent = 'This Android version or launcher does not support pinned shortcuts.';
+          else if (result.confirmationRequested) status.textContent = 'Android launcher confirmation requested. Approve it; RAKSHA will update this status after Android confirms the pin.';
+          else status.textContent = 'The launcher did not accept the pin request. Try again or check launcher support.';
+        } catch (error) { status.textContent = 'The launcher could not pin the shortcut. Check launcher support and try again.'; }
+      }
+
+      window.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && sosState === 'DIALER_REQUESTED') {
+          sosState = 'IDLE';
+          document.getElementById('sos-modal').classList.add('hidden');
+        }
+        if (document.visibilityState === 'visible' && !document.getElementById('screen-emergency-settings').classList.contains('hidden')) refreshEmergencySettings();
+      });
 
       // ================= RAKSHAK AI CHATBOT =================
       const LOCAL_AI_ANSWERS = {
@@ -4504,6 +5118,15 @@
         sendChatMessage();
       }
 
+      function toggleChatWelcome() {
+        const details = document.getElementById('chat-welcome-details');
+        const button = document.getElementById('chat-welcome-toggle');
+        const expanded = button.getAttribute('aria-expanded') === 'true';
+        details.classList.toggle('hidden', expanded);
+        button.setAttribute('aria-expanded', String(!expanded));
+        button.textContent = expanded ? 'More' : 'Less';
+      }
+
       async function sendChatMessage() {
         const input = document.getElementById('chat-input');
         const text = input.value.trim();
@@ -4511,6 +5134,8 @@
         input.value = '';
 
         const messagesBox = document.getElementById('chat-messages');
+        const chatStatus = document.getElementById('chat-status');
+        if (chatStatus) chatStatus.textContent = 'Preparing a response…';
 
         // Append User Message
         messagesBox.innerHTML += `
@@ -4568,6 +5193,7 @@
           `;
           if (window.lucide) lucide.createIcons();
           messagesBox.scrollTop = messagesBox.scrollHeight;
+          if (chatStatus) chatStatus.textContent = '';
         }, 400);
       }
 
@@ -4575,6 +5201,13 @@
       window.addEventListener('DOMContentLoaded', () => {
         setCity('mysuru');
         restoreSession();
+        if (navigator.permissions && navigator.permissions.query) {
+          navigator.permissions.query({ name: 'geolocation' }).then(permission => {
+            const labels = { granted: 'Granted', denied: 'Denied', prompt: 'Not requested' };
+            updateLocationReadiness(labels[permission.state] || 'Unknown', null);
+            permission.onchange = () => updateLocationReadiness(labels[permission.state] || 'Unknown', null);
+          }).catch(() => {});
+        }
       });
     </script>
   </body>

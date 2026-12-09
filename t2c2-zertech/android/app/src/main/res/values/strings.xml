@@ -4,4 +4,7 @@
     <string name="title_activity_main">RAKSHA</string>
     <string name="package_name">com.zertech.raksha</string>
     <string name="custom_url_scheme">com.zertech.raksha</string>
+    <string name="sos_tile_label">RAKSHA SOS</string>
+    <string name="sos_shortcut_short">Emergency SOS</string>
+    <string name="sos_shortcut_long">Open RAKSHA emergency access</string>
 </resources>
