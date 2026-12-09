@@ -166,12 +166,13 @@
       <div class="w-full max-w-md bg-[#0f172a] border border-slate-700 rounded-2xl p-6 shadow-2xl">
         <div class="flex items-center gap-3 mb-5">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 to-amber-500 flex items-center justify-center"><i data-lucide="shield-alert" class="w-5 h-5 text-white"></i></div>
-          <div><h2 class="text-xl font-extrabold">RAKSHA account</h2><p class="text-xs text-slate-400">Sign in to access your saved contacts and history.</p></div>
+          <div><h2 id="auth-view-title" class="text-xl font-extrabold">RAKSHA account</h2><p id="auth-view-description" class="text-xs text-slate-400">Sign in to access your saved contacts and history.</p></div>
         </div>
         <form id="login-form" onsubmit="submitLogin(event)" class="space-y-3">
           <label class="block text-xs text-slate-300">Email<input id="login-email" type="email" required autocomplete="email" maxlength="254" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
           <label class="block text-xs text-slate-300">Password<input id="login-password" type="password" required autocomplete="current-password" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
           <button class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl py-3 text-sm">Sign in</button>
+          <button type="button" onclick="showForgotPassword()" class="w-full text-xs text-amber-300 hover:text-amber-200">Forgot Password?</button>
           <button type="button" onclick="showRegisterForm()" class="w-full text-xs text-cyan-300 hover:text-cyan-200">Create an account</button>
         </form>
         <form id="register-form" onsubmit="submitRegistration(event)" class="hidden space-y-3">
@@ -179,6 +180,17 @@
           <label class="block text-xs text-slate-300">Email<input id="register-email" type="email" required maxlength="254" autocomplete="email" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
           <label class="block text-xs text-slate-300">Password (at least 8 characters)<input id="register-password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
           <button class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl py-3 text-sm">Create account</button>
+          <button type="button" onclick="showLoginForm()" class="w-full text-xs text-cyan-300 hover:text-cyan-200">Back to sign in</button>
+        </form>
+        <form id="password-reset-request-form" onsubmit="submitPasswordResetRequest(event)" class="hidden space-y-3">
+          <label class="block text-xs text-slate-300">Email<input id="password-reset-email" type="email" required maxlength="254" autocomplete="email" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <button class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl py-3 text-sm">Send reset link</button>
+          <button type="button" onclick="showLoginForm()" class="w-full text-xs text-cyan-300 hover:text-cyan-200">Back to sign in</button>
+        </form>
+        <form id="password-reset-confirm-form" onsubmit="submitPasswordReset(event)" class="hidden space-y-3">
+          <label class="block text-xs text-slate-300">New password (at least 8 characters)<input id="password-reset-new" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <label class="block text-xs text-slate-300">Confirm new password<input id="password-reset-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" class="mt-1 w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-white" /></label>
+          <button class="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl py-3 text-sm">Reset password</button>
           <button type="button" onclick="showLoginForm()" class="w-full text-xs text-cyan-300 hover:text-cyan-200">Back to sign in</button>
         </form>
         <p id="auth-status" role="status" class="mt-3 min-h-5 text-xs text-amber-300"></p>
@@ -845,6 +857,7 @@
     <script>
       const API_BASE_URL = (window.RAKSHA_API_BASE_URL || '').replace(/\/$/, '');
       let authToken = sessionStorage.getItem('raksha_token') || '';
+      let passwordResetToken = '';
 
       async function apiRequest(path, options = {}) {
         const headers = { ...(options.headers || {}) };
@@ -872,15 +885,88 @@
       }
 
       function showRegisterForm() {
+        document.getElementById('password-reset-request-form').classList.add('hidden');
+        document.getElementById('password-reset-confirm-form').classList.add('hidden');
         document.getElementById('login-form').classList.add('hidden');
         document.getElementById('register-form').classList.remove('hidden');
+        document.getElementById('auth-view-title').textContent = 'Create your account';
+        document.getElementById('auth-view-description').textContent = 'Save your contacts and safety history securely.';
         setAuthStatus('');
       }
 
       function showLoginForm() {
         document.getElementById('register-form').classList.add('hidden');
+        document.getElementById('password-reset-request-form').classList.add('hidden');
+        document.getElementById('password-reset-confirm-form').classList.add('hidden');
         document.getElementById('login-form').classList.remove('hidden');
+        document.getElementById('auth-view-title').textContent = 'RAKSHA account';
+        document.getElementById('auth-view-description').textContent = 'Sign in to access your saved contacts and history.';
+        passwordResetToken = '';
+        if (window.location.hash.startsWith('#/forgot-password') || window.location.hash.startsWith('#/reset-password')) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
         setAuthStatus('');
+      }
+
+      function showForgotPassword() {
+        document.getElementById('login-form').classList.add('hidden');
+        document.getElementById('register-form').classList.add('hidden');
+        document.getElementById('password-reset-confirm-form').classList.add('hidden');
+        document.getElementById('password-reset-request-form').classList.remove('hidden');
+        document.getElementById('auth-view-title').textContent = 'Reset your password';
+        document.getElementById('auth-view-description').textContent = 'Enter your email. If it matches an account and email delivery is configured, a reset link can be sent.';
+        window.history.replaceState(null, '', '#/forgot-password');
+        setAuthStatus('');
+      }
+
+      function showPasswordReset(token) {
+        passwordResetToken = token || '';
+        document.getElementById('login-form').classList.add('hidden');
+        document.getElementById('register-form').classList.add('hidden');
+        document.getElementById('password-reset-request-form').classList.add('hidden');
+        document.getElementById('password-reset-confirm-form').classList.remove('hidden');
+        document.getElementById('auth-view-title').textContent = 'Choose a new password';
+        document.getElementById('auth-view-description').textContent = 'Reset links expire after 30 minutes and can only be used once.';
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        setAuthStatus(token ? '' : 'This reset link is invalid or incomplete. Request a new link.');
+      }
+
+      async function submitPasswordResetRequest(event) {
+        event.preventDefault();
+        const button = event.currentTarget.querySelector('button:not([type])');
+        button.disabled = true;
+        setAuthStatus('Submitting request…', false);
+        try {
+          const result = await apiRequest('/api/auth/password-reset/request', {
+            method: 'POST',
+            body: JSON.stringify({ email: document.getElementById('password-reset-email').value }),
+          });
+          setAuthStatus(result.message, false);
+        } catch (error) {
+          setAuthStatus(error.message || 'Unable to submit the request. Please try again later.');
+        } finally { button.disabled = false; }
+      }
+
+      async function submitPasswordReset(event) {
+        event.preventDefault();
+        const button = event.currentTarget.querySelector('button:not([type])');
+        const newPassword = document.getElementById('password-reset-new').value;
+        const confirmPassword = document.getElementById('password-reset-confirm').value;
+        if (newPassword !== confirmPassword) { setAuthStatus('The passwords do not match.'); return; }
+        if (!passwordResetToken) { setAuthStatus('This reset link is invalid or incomplete. Request a new link.'); return; }
+        button.disabled = true;
+        setAuthStatus('Updating password…', false);
+        try {
+          const result = await apiRequest('/api/auth/password-reset/confirm', {
+            method: 'POST',
+            body: JSON.stringify({ token: passwordResetToken, newPassword, confirmPassword }),
+          });
+          showLoginForm();
+          setAuthStatus(result.message, false);
+          document.getElementById('password-reset-new').value = '';
+          document.getElementById('password-reset-confirm').value = '';
+        } catch (error) { setAuthStatus(error.message || 'Unable to reset the password. Request a new link.'); }
+        finally { button.disabled = false; }
       }
 
       function acceptSession(session) {
@@ -4574,7 +4660,14 @@
       // Initialize on DOM Ready
       window.addEventListener('DOMContentLoaded', () => {
         setCity('mysuru');
-        restoreSession();
+        if (window.location.hash.startsWith('#/forgot-password')) {
+          showForgotPassword();
+        } else if (window.location.hash.startsWith('#/reset-password')) {
+          const query = window.location.hash.split('?')[1] || '';
+          showPasswordReset(new URLSearchParams(query).get('token'));
+        } else {
+          restoreSession();
+        }
       });
     </script>
   </body>

@@ -112,19 +112,43 @@ export function initializeDatabase(
   if (!pending) {
     pending = (async () => {
       try {
-        const sql = await fs.readFile(
-          path.join(migrationDir, '001_initial.sql'),
-          'utf8'
-        );
+        let hasMigrationTable = false;
+        try {
+          await db.query('SELECT version FROM schema_migrations LIMIT 0');
+          hasMigrationTable = true;
+        } catch (error) {
+          const code = error && typeof error === 'object' && 'code' in error
+            ? error.code
+            : undefined;
+          const missingMigrationTable = error instanceof Error &&
+            error.message.includes('relation "schema_migrations" does not exist');
+          if (code !== '42P01' && !missingMigrationTable) throw error;
+        }
 
         await transaction(db, async (client) => {
-          await client.query(sql);
+          const migrations = (await fs.readdir(migrationDir))
+            .filter((file) => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
+            .sort();
 
-          await client.query(
-            `INSERT INTO schema_migrations (version)
-             VALUES (1)
-             ON CONFLICT (version) DO NOTHING`
-          );
+          for (const file of migrations) {
+            const version = Number(file.match(/^(\d+)_/)?.[1]);
+            if (hasMigrationTable) {
+              const applied = await client.query(
+                'SELECT version FROM schema_migrations WHERE version = $1',
+                [version],
+              );
+              if (applied.rows.length > 0) continue;
+            }
+            const sql = await fs.readFile(path.join(migrationDir, file), 'utf8');
+            await client.query(sql);
+            await client.query(
+              `INSERT INTO schema_migrations (version)
+               VALUES ($1)
+               ON CONFLICT (version) DO NOTHING`,
+              [version],
+            );
+            hasMigrationTable = true;
+          }
         });
       } catch (error) {
         initialized.delete(db);

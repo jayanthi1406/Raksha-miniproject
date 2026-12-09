@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import type { AppDatabase } from './database/database.js';
@@ -36,6 +36,8 @@ const chatSchema = z.object({ messages: z.array(z.object({ role: z.enum(['user',
 export interface CreateAppOptions {
   db?: AppDatabase; jwtSecret?: string; geminiApiKey?: string; corsOrigins?: string[];
   authRateLimit?: number; viteMiddleware?: RequestHandler;
+  passwordResetRateLimit?: number;
+  sendPasswordResetEmail?: (email: string, resetUrl: string) => Promise<void>;
 }
 
 type Row = Record<string, any>;
@@ -58,6 +60,80 @@ function isUniqueViolation(error: unknown): boolean {
   return !!error && typeof error === 'object' && 'code' in error && error.code === '23505';
 }
 
+const passwordResetRequestSchema = z.object({ email: z.string().trim().email().max(254) });
+const passwordResetConfirmSchema = z.object({
+  token: z.string().min(40).max(100),
+  newPassword: z.string().min(8).max(128),
+  confirmPassword: z.string().min(8).max(128),
+}).refine((body) => body.newPassword === body.confirmPassword, 'Passwords do not match.');
+
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+const PASSWORD_RESET_MESSAGE = 'If the address matches an account and email delivery is configured, reset instructions will arrive by email.';
+
+function hashResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function passwordResetUrl(req: Request, token: string): string {
+  const configuredOrigin = process.env.APP_URL || (process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : `${req.protocol}://${req.get('host')}`);
+  const origin = new URL(configuredOrigin);
+  if (!['http:', 'https:'].includes(origin.protocol) ||
+      (process.env.NODE_ENV === 'production' && origin.protocol !== 'https:')) {
+    throw new Error('Password reset requires a secure application URL.');
+  }
+  return `${origin.origin}/#/reset-password?token=${encodeURIComponent(token)}`;
+}
+
+async function sendPasswordResetEmail(email: string, resetUrl: string): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.RESEND_FROM_EMAIL;
+  if (!apiKey || !from) throw new Error('Password recovery email is not configured.');
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: 'Reset your RAKSHA password',
+      text: `Use this single-use link within 30 minutes to reset your RAKSHA password:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+    }),
+  });
+  if (!response.ok) throw new Error('Password recovery email could not be sent.');
+}
+
+function logAuthDiagnostic(
+  action: 'registration' | 'login',
+  outcome: 'created' | 'user_not_found' | 'password_mismatch' | 'success',
+): void {
+  let databaseHost: string | null = null;
+  try {
+    const url = new URL(process.env.DATABASE_URL || '');
+    if (['postgres:', 'postgresql:'].includes(url.protocol)) {
+      const hostname = url.hostname.toLowerCase();
+      if (hostname.length <= 253 && /^[a-z0-9.-]+$/.test(hostname)) {
+        databaseHost = hostname;
+      }
+    }
+  } catch {
+    // The diagnostic records no connection-string details when parsing fails.
+  }
+
+  const vercelEnvironment = process.env.VERCEL_ENV;
+  const deploymentEnvironment = vercelEnvironment === 'production' || vercelEnvironment === 'preview'
+    ? vercelEnvironment
+    : process.env.NODE_ENV === 'test' ? 'test' : 'unknown';
+
+  console.info('RAKSHA temporary auth diagnostic', {
+    action,
+    outcome,
+    databaseHost,
+    deploymentEnvironment,
+  });
+}
+
 export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   app.set('trust proxy', 1);
@@ -74,7 +150,10 @@ export function createApp(options: CreateAppOptions = {}) {
   const aiKey = options.geminiApiKey ?? process.env.GEMINI_API_KEY;
   const ai = aiKey ? new GoogleGenAI({ apiKey: aiKey }) : null;
   const database = options.db ?? openDatabase();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtSecret, async (userId) => {
+    const user = await queryOne<Row>(database, 'SELECT auth_version FROM users WHERE id = $1', [userId]);
+    return user ? Number(user.auth_version) : undefined;
+  });
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use((req, res, next) => {
     const requestHost = req.get('host')?.toLowerCase();
@@ -114,6 +193,11 @@ export function createApp(options: CreateAppOptions = {}) {
     windowMs: 15 * 60 * 1000, limit: options.authRateLimit ?? 10, standardHeaders: 'draft-8', legacyHeaders: false,
     handler: (_req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many authentication attempts. Please try again later.' } }),
   });
+  const passwordResetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, limit: options.passwordResetRateLimit ?? 5,
+    standardHeaders: 'draft-8', legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many password reset requests. Please try again later.' } }),
+  });
   const chatLimiter = rateLimit({ windowMs: 60_000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false });
   const fraudLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false });
 
@@ -123,10 +207,11 @@ export function createApp(options: CreateAppOptions = {}) {
     const user = { id: randomUUID(), name: body.name, email: body.email.toLowerCase(), password_hash: await bcrypt.hash(body.password, 12) };
     try {
       const created = await queryOne<Row>(database,
-        'INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id, name, email, created_at',
+        'INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id, name, email, created_at, auth_version',
         [user.id, user.name, user.email, user.password_hash]);
-      const token = jwt.sign({}, jwtSecret, { subject: user.id, issuer: 'raksha-api', expiresIn: '1h' });
+      const token = jwt.sign({ authVersion: created?.auth_version ?? 0 }, jwtSecret, { subject: user.id, issuer: 'raksha-api', expiresIn: '1h' });
       if (!created) throw new Error('Account insert did not return the created row.');
+      logAuthDiagnostic('registration', 'created');
       res.status(201).json({ token, expires_in: 3600, user: safeUser(created) });
     } catch (error) {
       if (isUniqueViolation(error)) throw new HttpError(409, 'EMAIL_EXISTS', 'An account with this email already exists.');
@@ -135,11 +220,83 @@ export function createApp(options: CreateAppOptions = {}) {
   }));
   authRouter.post('/login', authLimiter, asyncRoute(async (req, res) => {
     const body = parseBody(loginSchema, req.body);
-    const user = await queryOne<Row>(database, 'SELECT id, name, email, password_hash, created_at FROM users WHERE email = $1', [body.email.toLowerCase()]);
-    if (!user || !await bcrypt.compare(body.password, user.password_hash)) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
-    const token = jwt.sign({}, jwtSecret, { subject: user.id, issuer: 'raksha-api', expiresIn: '1h' });
+    const user = await queryOne<Row>(database, 'SELECT id, name, email, password_hash, created_at, auth_version FROM users WHERE email = $1', [body.email.toLowerCase()]);
+    if (!user) {
+      logAuthDiagnostic('login', 'user_not_found');
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
+    }
+    if (!await bcrypt.compare(body.password, user.password_hash)) {
+      logAuthDiagnostic('login', 'password_mismatch');
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
+    }
+    logAuthDiagnostic('login', 'success');
+    const token = jwt.sign({ authVersion: user.auth_version ?? 0 }, jwtSecret, { subject: user.id, issuer: 'raksha-api', expiresIn: '1h' });
     res.json({ token, expires_in: 3600, user: safeUser(user) });
   }));
+
+  authRouter.post('/password-reset/request', passwordResetLimiter, asyncRoute(async (req, res) => {
+    const body = parseBody(passwordResetRequestSchema, req.body);
+    const user = await queryOne<Row>(database, 'SELECT id, email FROM users WHERE email = $1', [body.email.toLowerCase()]);
+
+    if (user) {
+      const rawToken = randomBytes(32).toString('base64url');
+      const tokenHash = hashResetToken(rawToken);
+      await transaction(database, async (client) => {
+        await client.query(
+          'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL',
+          [user.id],
+        );
+        await client.query(
+          'INSERT INTO password_reset_tokens (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
+          [tokenHash, user.id, new Date(Date.now() + PASSWORD_RESET_TTL_MS).toISOString()],
+        );
+      });
+
+      try {
+        const resetUrl = passwordResetUrl(req, rawToken);
+        await (options.sendPasswordResetEmail ?? sendPasswordResetEmail)(user.email, resetUrl);
+      } catch {
+        // Keep account existence and provider details out of the API response and logs.
+        await database.query(
+          'UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1 AND used_at IS NULL',
+          [tokenHash],
+        );
+      }
+    }
+
+    res.status(202).json({ message: PASSWORD_RESET_MESSAGE });
+  }));
+
+  authRouter.post('/password-reset/confirm', passwordResetLimiter, asyncRoute(async (req, res) => {
+    const body = parseBody(passwordResetConfirmSchema, req.body);
+    const tokenHash = hashResetToken(body.token);
+    const passwordHash = await bcrypt.hash(body.newPassword, 12);
+    const reset = await transaction(database, async (client) => {
+      const tokenResult = await client.query<Row>(
+        `SELECT user_id FROM password_reset_tokens
+         WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+         FOR UPDATE`,
+        [tokenHash]);
+      const token = tokenResult.rows[0];
+      if (!token) return false;
+
+      const update = await client.query(
+        'UPDATE users SET password_hash = $1, auth_version = auth_version + 1 WHERE id = $2',
+        [passwordHash, token.user_id],
+      );
+      if (update.rowCount !== 1) return false;
+      await client.query('UPDATE password_reset_tokens SET used_at = now() WHERE token_hash = $1', [tokenHash]);
+      await client.query(
+        'UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND token_hash <> $2 AND used_at IS NULL',
+        [token.user_id, tokenHash],
+      );
+      return true;
+    });
+
+    if (!reset) throw new HttpError(400, 'INVALID_RESET_TOKEN', 'This password reset link is invalid or expired. Request a new link.');
+    res.json({ message: 'Password reset successful. Please sign in with your new password.' });
+  }));
+
   authRouter.get('/me', requireAuth, asyncRoute(async (req: AuthenticatedRequest, res) => {
     const user = await queryOne<Row>(database, 'SELECT id, name, email, created_at FROM users WHERE id = $1', [req.userId]);
     if (!user) throw new HttpError(401, 'AUTH_INVALID', 'Your account is no longer available. Please sign in again.');

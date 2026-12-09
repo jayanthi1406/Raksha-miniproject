@@ -43,7 +43,9 @@ The API initializes the versioned PostgreSQL schema at startup. The schema prese
 | `PG_POOL_MAX` | No | Per-function connection cap; defaults to 1 for serverless. |
 | `PORT` | No | Local Express port; defaults to 3000. |
 | `GEMINI_API_KEY` | No | Optional server-only Gemini chat key. |
-| `APP_URL` | No | Additional browser origin allowed by CORS. |
+| `APP_URL` | No for normal use; recommended for password recovery | Public app origin used in recovery links and allowed by CORS. Use the HTTPS Vercel origin in deployments. |
+| `RESEND_API_KEY` | For password recovery | Resend API key, server-side only. |
+| `RESEND_FROM_EMAIL` | For password recovery | Sender address verified in Resend. |
 | `CORS_ORIGINS` | No | Comma-separated additional browser origins. Same-origin traffic and `https://localhost` are allowed. |
 | `RAKSHA_API_BASE_URL` | Android build only | Final HTTPS Vercel origin embedded into the Android site bundle. |
 
@@ -58,6 +60,8 @@ JSON errors use `{ "error": { "code": "...", "message": "..." } }`. Authenticate
 | `GET /api/health` | No | API and PostgreSQL readiness. |
 | `POST /api/auth/register` | No | Create account and return a token. |
 | `POST /api/auth/login` | No | Verify credentials and return a token. |
+| `POST /api/auth/password-reset/request` | No | Request a reset email; always returns the same generic response for valid email addresses. |
+| `POST /api/auth/password-reset/confirm` | No | Set a new password using a single-use, expiring reset token. |
 | `GET /api/auth/me` | Yes | Return the safe profile for the signed-in user. |
 | `GET/POST /api/contacts` | Yes | List or create contacts. |
 | `PUT/DELETE /api/contacts/:id` | Yes | Update or delete an owned contact. |
@@ -80,8 +84,11 @@ Create the Neon project first, enable pooled connections, then create the Vercel
 - `JWT_SECRET`: a random secret with at least 32 characters. Keep the existing production value when migrating an already deployed installation, so existing sessions remain valid; do not expose it in the Vite bundle.
 - `PG_POOL_MAX`: `1` (optional; this is already the default).
 - `GEMINI_API_KEY`: optional; omit to leave chat disabled.
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL`: configure server-side for password recovery; the sender must be verified in Resend. Set `APP_URL` to the public HTTPS Vercel origin so reset links return to this app.
 
 Never put `DATABASE_URL`, `JWT_SECRET`, or `GEMINI_API_KEY` in a `VITE_` variable. Build and deploy only after reviewing the exact Vercel plan and confirming it is Hobby and the Neon plan/usage is within the intended free allowance.
+
+Password recovery sends through Resend using `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; neither value is included in the frontend bundle. Configure these variables in Vercel's server-side Production and Preview settings and verify the sender address with Resend. Reset tokens are cryptographically random, expire after 30 minutes, are stored only as SHA-256 hashes, and can be used once. Password changes use bcrypt cost 12 and increment a per-user auth version so existing JWT sessions for that account are rejected. Migration `002_password_reset.sql` adds the auth-version column, reset-token table, and index; it does not drop users or modify password hashes, and backfills only the new auth-version value. The API's migration initialization applies this additive migration at runtime. Tests use an isolated `pg-mem` database; no Production migration or email delivery test has been run.
 
 Once Vercel supplies the HTTPS hostname, put that origin into `.env` as `RAKSHA_API_BASE_URL` to build Android:
 
