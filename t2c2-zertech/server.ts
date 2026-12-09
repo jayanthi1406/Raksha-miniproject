@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './server/app.js';
+import { initializeDatabase } from './server/database/database.js';
 
 dotenv.config();
 
@@ -12,6 +13,7 @@ async function startServer() {
   });
   const port = Number(process.env.PORT) || 3000;
   const { app, db } = createApp({ viteMiddleware: vite?.middlewares as never });
+  await initializeDatabase(db);
   const server = app.listen(port, '0.0.0.0', () => {
     console.log(`RAKSHA API listening on port ${port}`);
   });
@@ -19,8 +21,8 @@ async function startServer() {
   function shutdown(signal: string) {
     console.log(`Received ${signal}; closing server.`);
     server.close(() => {
-      void (vite ? vite.close() : Promise.resolve()).finally(() => {
-        db.close();
+      void (vite ? vite.close() : Promise.resolve()).finally(async () => {
+        await db.end();
         process.exit(0);
       });
     });

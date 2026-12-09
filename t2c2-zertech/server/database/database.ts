@@ -1,40 +1,174 @@
-import Database from 'better-sqlite3';
-import fs from 'node:fs';
+
+import {
+  Pool,
+  types,
+  type PoolClient,
+  type PoolConfig,
+  type QueryResult,
+  type QueryResultRow,
+} from 'pg';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const migrationDir = fileURLToPath(new URL('./migrations/', import.meta.url));
+export type AppDatabase = Pool;
+export type DbClient = PoolClient;
 
-export function openDatabase(dbPath = process.env.DB_PATH || './data/raksha.sqlite'): Database.Database {
-  const resolvedPath = dbPath === ':memory:' ? dbPath : path.resolve(process.cwd(), dbPath);
-  if (resolvedPath !== ':memory:') fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });
+const migrationDir = fileURLToPath(
+  new URL('./migrations/', import.meta.url)
+);
 
-  const db = new Database(resolvedPath);
-  db.pragma('foreign_keys = ON');
-  db.pragma('busy_timeout = 5000');
-  if (resolvedPath !== ':memory:') {
-    db.pragma('journal_mode = WAL');
-    db.pragma('synchronous = NORMAL');
+const initialized = new WeakMap<Pool, Promise<void>>();
+
+// Preserve the existing API's safe JavaScript integer IDs.
+types.setTypeParser(20, (value) => {
+  const id = Number(value);
+
+  if (!Number.isSafeInteger(id)) {
+    throw new Error(
+      'A database integer exceeds the API safe-integer range.'
+    );
   }
 
-  migrateDatabase(db);
-  return db;
+  return id;
+});
+
+export function openDatabase(
+  connectionString = process.env.DATABASE_URL
+): AppDatabase {
+  if (!connectionString) {
+    throw new Error(
+      'DATABASE_URL must contain a valid PostgreSQL connection string.'
+    );
+  }
+
+  return new Pool(createPoolConfig(connectionString));
 }
 
-export function migrateDatabase(db: Database.Database): void {
-  const currentVersion = Number(db.pragma('user_version', { simple: true }));
-  const migrations = [
-    { version: 1, file: '001_initial.sql' },
-  ];
+export function createPoolConfig(
+  connectionString: string,
+  env: NodeJS.ProcessEnv = process.env
+): PoolConfig {
+  let url: URL;
 
-  for (const migration of migrations) {
-    if (currentVersion >= migration.version) continue;
-    const sql = fs.readFileSync(path.join(migrationDir, migration.file), 'utf8');
-    db.transaction(() => {
-      db.exec(sql);
-      db.pragma(`user_version = ${migration.version}`);
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error('DATABASE_URL is not a valid PostgreSQL URL.');
+  }
+
+  if (
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    !url.hostname ||
+    !url.username ||
+    !url.password
+  ) {
+    throw new Error(
+      'DATABASE_URL must contain valid PostgreSQL connection credentials.'
+    );
+  }
+
+  // Production must use Neon’s pooled endpoint. Enforce strict TLS in code
+  // rather than relying on deployment platforms to preserve URL query options.
+  if (env.NODE_ENV === 'production') {
+    const hostname = url.hostname.toLowerCase();
+
+    if (!hostname.endsWith('.neon.tech') || !hostname.includes('-pooler')) {
+      throw new Error(
+        'Production DATABASE_URL must use a Neon pooled PostgreSQL endpoint.'
+      );
+    }
+
+    // pg-connection-string maps verify-full to certificate and hostname
+    // verification. Preserve other Neon parameters such as channel_binding.
+    url.searchParams.set('sslmode', 'verify-full');
+  }
+
+  // Prevent query parameters from overriding URL credentials.
+  url.searchParams.delete('user');
+  url.searchParams.delete('password');
+
+  const max = Number(env.PG_POOL_MAX || 1);
+
+  if (!Number.isInteger(max) || max < 1) {
+    throw new Error('PG_POOL_MAX must be a positive integer.');
+  }
+
+  return {
+    connectionString: url.toString(),
+    max,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    allowExitOnIdle: env.NODE_ENV === 'test',
+    keepAlive: true,
+  };
+}
+
+export function initializeDatabase(
+  db: AppDatabase
+): Promise<void> {
+  let pending = initialized.get(db);
+
+  if (!pending) {
+    pending = (async () => {
+      try {
+        const sql = await fs.readFile(
+          path.join(migrationDir, '001_initial.sql'),
+          'utf8'
+        );
+
+        await transaction(db, async (client) => {
+          await client.query(sql);
+
+          await client.query(
+            `INSERT INTO schema_migrations (version)
+             VALUES (1)
+             ON CONFLICT (version) DO NOTHING`
+          );
+        });
+      } catch (error) {
+        initialized.delete(db);
+        throw error;
+      }
     })();
+
+    initialized.set(db, pending);
+  }
+
+  return pending;
+}
+
+export async function transaction<T>(
+  db: AppDatabase,
+  work: (client: DbClient) => Promise<T>
+): Promise<T> {
+  const client = await db.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const result = await work(client);
+
+    await client.query('COMMIT');
+
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
-export type AppDatabase = Database.Database;
+export async function queryOne<
+  T extends QueryResultRow
+>(
+  db: AppDatabase,
+  sql: string,
+  values: unknown[] = []
+): Promise<T | undefined> {
+  const result: QueryResult<T> =
+    await db.query<T>(sql, values);
+
+  return result.rows[0];
+}
