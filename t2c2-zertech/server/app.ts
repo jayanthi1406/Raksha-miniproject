@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import type { AppDatabase } from './database/database.js';
@@ -58,70 +58,6 @@ function isUniqueViolation(error: unknown): boolean {
   return !!error && typeof error === 'object' && 'code' in error && error.code === '23505';
 }
 
-function safeDatabaseConnectionInfo() {
-  const connectionString = process.env.DATABASE_URL;
-  const emptyInfo = {
-    databaseUrlPresent: Boolean(connectionString),
-    configurationParsed: false,
-    hostname: null as string | null,
-    port: null as number | null,
-    databaseName: null as string | null,
-    maskedUsername: null as string | null,
-    usernamePresent: false,
-    passwordPresent: false,
-    hostIsNeon: false,
-    pooledConnection: false,
-    sslMode: null as string | null,
-  };
-
-  if (!connectionString) return emptyInfo;
-
-  try {
-    const url = new URL(connectionString);
-    if (!['postgres:', 'postgresql:'].includes(url.protocol)) return emptyInfo;
-
-    const username = decodeURIComponent(url.username);
-    const password = decodeURIComponent(url.password);
-    const databaseName = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
-    const hostname = url.hostname.toLowerCase();
-
-    if (!username || !password || !databaseName || !hostname) return emptyInfo;
-
-    const maskedUsername = username.length <= 6
-      ? '•••'
-      : `${username.slice(0, 3)}…${username.slice(-3)}`;
-
-    return {
-      databaseUrlPresent: true,
-      configurationParsed: true,
-      hostname: url.hostname,
-      port: url.port ? Number(url.port) : 5432,
-      databaseName,
-      maskedUsername,
-      usernamePresent: true,
-      passwordPresent: true,
-      hostIsNeon: hostname.endsWith('.neon.tech'),
-      pooledConnection: hostname.includes('-pooler'),
-      sslMode: url.searchParams.get('sslmode'),
-    };
-  } catch {
-    return emptyInfo;
-  }
-}
-
-function diagnosticTokenMatches(expected: string, supplied: string): boolean {
-  const expectedDigest = createHash('sha256').update(expected).digest();
-  const suppliedDigest = createHash('sha256').update(supplied).digest();
-  return timingSafeEqual(expectedDigest, suppliedDigest);
-}
-
-function safePostgresErrorCode(error: unknown): string {
-  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code)) {
-    return error.code;
-  }
-  return 'CONNECTION_ERROR';
-}
-
 export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   app.set('trust proxy', 1);
@@ -167,23 +103,6 @@ export function createApp(options: CreateAppOptions = {}) {
         errorCode: typeof details.code === 'string' ? details.code : undefined,
       });
       res.status(503).json({ status: 'error', database: 'error', time: new Date().toISOString() });
-    }
-  }));
-  app.get('/api/diagnostics/database', rateLimit({ windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: false, legacyHeaders: false }), asyncRoute(async (req, res) => {
-    const expectedToken = process.env.RAKSHA_DB_DIAGNOSTIC_TOKEN;
-    if (!expectedToken) return res.sendStatus(404);
-    const suppliedToken = req.get('x-raksha-diagnostic-token') || '';
-    if (!diagnosticTokenMatches(expectedToken, suppliedToken)) return res.sendStatus(401);
-
-    const info = safeDatabaseConnectionInfo();
-    if (!info.databaseUrlPresent || !info.configurationParsed) {
-      return res.status(503).json({ ...info, connection: 'not_attempted' });
-    }
-    try {
-      await database.query('SELECT 1');
-      return res.json({ ...info, connection: 'ok' });
-    } catch (error) {
-      return res.status(503).json({ ...info, connection: 'error', errorCode: safePostgresErrorCode(error) });
     }
   }));
   app.use('/api', (req, _res, next) => {
