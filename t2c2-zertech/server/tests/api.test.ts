@@ -82,13 +82,43 @@ test('production PostgreSQL config removes stale credential overrides', () => {
   assert.doesNotMatch(config.connectionString ?? '', /[?&]password=/i);
 });
 
-test('production PostgreSQL config rejects weaker SSL modes', () => {
+test('production PostgreSQL config enforces strict TLS if deployment omits or weakens sslmode', () => {
+  const base =
+    'postgresql://neondb_owner:test-password@' +
+    'ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb';
+
+  for (const query of [
+    '?sslmode=verify-full&channel_binding=require',
+    '?sslmode=require&channel_binding=require',
+    '?channel_binding=require',
+  ]) {
+    const config = createPoolConfig(base + query, { NODE_ENV: 'production' });
+    const normalized = new URL(config.connectionString ?? '');
+    const parsedClient = new Client(config) as unknown as {
+      connectionParameters: { ssl?: unknown };
+    };
+
+    assert.equal(normalized.searchParams.get('sslmode'), 'verify-full');
+    assert.equal(normalized.searchParams.get('channel_binding'), 'require');
+    assert.ok(parsedClient.connectionParameters.ssl);
+  }
+});
+
+test('production PostgreSQL config rejects non-Neon and unpooled database hosts', () => {
   assert.throws(
     () => createPoolConfig(
-      'postgresql://neondb_owner:test-password@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require',
+      'postgresql://user:password@db.example.com/neondb?sslmode=verify-full',
       { NODE_ENV: 'production' },
     ),
-    /sslmode=verify-full/,
+    /Neon pooled PostgreSQL endpoint/,
+  );
+
+  assert.throws(
+    () => createPoolConfig(
+      'postgresql://neondb_owner:password@ep-example.ap-southeast-1.aws.neon.tech/neondb?sslmode=verify-full',
+      { NODE_ENV: 'production' },
+    ),
+    /Neon pooled PostgreSQL endpoint/,
   );
 });
 

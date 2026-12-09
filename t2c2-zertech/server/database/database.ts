@@ -68,14 +68,20 @@ export function createPoolConfig(
     );
   }
 
-  // Require full TLS certificate and hostname verification in production.
-  if (
-    env.NODE_ENV === 'production' &&
-    url.searchParams.get('sslmode') !== 'verify-full'
-  ) {
-    throw new Error(
-      'Production DATABASE_URL must specify sslmode=verify-full.'
-    );
+  // Production must use Neon’s pooled endpoint. Enforce strict TLS in code
+  // rather than relying on deployment platforms to preserve URL query options.
+  if (env.NODE_ENV === 'production') {
+    const hostname = url.hostname.toLowerCase();
+
+    if (!hostname.endsWith('.neon.tech') || !hostname.includes('-pooler')) {
+      throw new Error(
+        'Production DATABASE_URL must use a Neon pooled PostgreSQL endpoint.'
+      );
+    }
+
+    // pg-connection-string maps verify-full to certificate and hostname
+    // verification. Preserve other Neon parameters such as channel_binding.
+    url.searchParams.set('sslmode', 'verify-full');
   }
 
   // Prevent query parameters from overriding URL credentials.
